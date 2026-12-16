@@ -71,7 +71,19 @@ subroutine hydro_rad
 
   ! inflow-only (no backreaction) inner boundary
   if (innerBC == "inflow") then
-     vel(iBC) = min(0.0d0, vel(iBC+1))
+     ! vel(iBC) = min(0.0d0, vel(iBC+1)) ! old draft
+     if (vel(iBC+1)<0) then
+        ! cell above infalling, let inner boundary fall in
+        vel(iBC) = vel_p(iBC) &
+             ! gravity
+             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch   &
+             ! pressure
+             - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5* delta_cmass(iBC))   &
+             ! artificial viscosity
+             - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC))/ (0.5* delta_cmass(iBC))
+     else
+        vel(iBC)=0.0d0
+     end if
   else
      vel(iBC) = 0.0d0
   end if
