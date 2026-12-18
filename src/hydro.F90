@@ -63,10 +63,25 @@ subroutine hydro
       vel(1) = 0.0d0
   endif
 
-  ! inflow-only (no backreaction) inner boundary
+  ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
+  ! face iBC follows the momentum equation with no pressure and no artificial
+  ! viscosity below it (vacuum); otherwise it is a wall. Same rule as hydro_rad.
   if (innerBC == "inflow") then
-     vel(iBC) = min(0.0d0, vel(iBC+1))
+     if (vel(iBC+1)<0) then
+        ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
+        vel(iBC) = vel_p(iBC) &
+             ! gravity
+             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch   &
+             ! pressure
+             - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5d0*delta_mass(iBC))   &
+             ! artificial viscosity
+             - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC))/ (0.5d0*delta_mass(iBC))
+     else
+        vel(iBC) = 0.0d0
+     end if
+     ! optional early rigid wall (e.g. during the bomb): nothing is excised
      if (time < ib_wall_tend) vel(iBC) = 0.0d0
+     ! work/impulse of the boundary on face iBC (uses r, p, Q before the update)
      call ib_account_face(iBC, dtv)
   else
      vel(iBC) = 0.0d0
@@ -134,8 +149,11 @@ subroutine hydro
   endif
 
   !calculate heating term due to bomb
+  ! (the original code zeroed bomb_heating right after bomb_pattern, so no
+  ! bomb energy was deposited without radiation; same logic as hydro_rad now)
   if(do_bomb .and. time.ge.bomb_tstart .and. time.le.bomb_tend) then
       call bomb_pattern
+  else
       bomb_heating(:) = 0.0d0
   endif
 
@@ -152,8 +170,6 @@ subroutine hydro
      ! every step, and pinned r(iBC) to rBC_initial at fixed delta_mass(iBC),
      ! which blows up rho(iBC) and collapses the CFL timestep.
      vel(1:iBC-1) = 0.0d0
-     vel(iBC) = min(0.0d0, vel(iBC+1))
-     if (time < ib_wall_tend) vel(iBC) = 0.0d0
      do i=1, iBC-1
         r(i) = rBC_initial*(0.10d0 + 0.85d0*dble(i-1)/dble(iBC-1))
      end do
