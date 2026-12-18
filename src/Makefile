@@ -1,7 +1,8 @@
 include ../make.inc
 
 
-SOURCES=problem.F90\
+SOURCES=bc_test.F90\
+	problem.F90\
 	allocate_vars.F90\
 	eos_switch.F90\
 	eos_content.F90\
@@ -47,6 +48,8 @@ snec: $(OBJECTS)
 
 $(OBJECTS): %.o: %.F90 $(EXTRADEPS)
 	$(F90) $(F90FLAGS) $(DEFS) $(MODINC) $(EXTRAINCS) -c $< -o $@
+
+snec.o hydro_rad.o timestep.o: bc_test.o
 
 snec.o: blmod.o  
 

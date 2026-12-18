@@ -3,6 +3,7 @@ program snec
   use blmod, only: dtime, dtime_p, time, nt, ntstart, tstart,   &
      tdump, tdump_scalar, rho, tdump_check
   use parameters
+  use bc_test, only: bc_test_init
   use outinfomod, only: outinfo_count
   implicit none
 
@@ -24,6 +25,8 @@ program snec
 ! *****************************************************
 
   call input_parser
+
+  call bc_test_init
 
   call problem
 

@@ -1,0 +1,7 @@
+# run output (GBs): regenerate with run_tests.py
+runs/
+runs_*/
+__pycache__/
+# LaTeX export of the old report: org is the source
+report_7d50.pdf
+report_7d50.tex

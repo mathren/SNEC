@@ -28,6 +28,9 @@ subroutine hydro
   ! follow dt convention of MB93:
   dtv = 0.5d0 * (dtime + dtime_p)
 
+  ! inner-boundary bookkeeping: discard increments of a scratched attempt
+  call ib_step_reset
+
   ! copy over data into _p arrays
   rho_p(:) = rho(:)
   vel_p(:) = vel(:)
@@ -63,6 +66,8 @@ subroutine hydro
   ! inflow-only (no backreaction) inner boundary
   if (innerBC == "inflow") then
      vel(iBC) = min(0.0d0, vel(iBC+1))
+     if (time < ib_wall_tend) vel(iBC) = 0.0d0
+     call ib_account_face(iBC, dtv)
   else
      vel(iBC) = 0.0d0
   end if
@@ -95,6 +100,7 @@ subroutine hydro
         write(*,*) "hydro: inner boundary reached the outer zones, stopping"
         stop
      end if
+     if (iBC_new > iBC) call ib_account_excision(iBC, iBC_new)
      iBC = iBC_new
   end if
 
@@ -147,6 +153,7 @@ subroutine hydro
      ! which blows up rho(iBC) and collapses the CFL timestep.
      vel(1:iBC-1) = 0.0d0
      vel(iBC) = min(0.0d0, vel(iBC+1))
+     if (time < ib_wall_tend) vel(iBC) = 0.0d0
      do i=1, iBC-1
         r(i) = rBC_initial*(0.10d0 + 0.85d0*dble(i-1)/dble(iBC-1))
      end do

@@ -85,6 +85,9 @@ subroutine blstep
         call analysis
      endif
 
+     ! step accepted: add the inner-boundary and source-term increments
+     call ib_step_commit
+
      if(time.gt.0.0d0) call conservation_compute_energies
 
   enddo

@@ -91,7 +91,21 @@ subroutine output_all(modeflag)
 
     if (innerBC == "inflow") then
       call hdf5_append_int(file_id, "scalars/inner_boundary", iBC)
+      ! cumulative inner-boundary fluxes (see blmod.F90, conservation.F90)
+      call hdf5_append_scalar(file_id, "scalars/ib_mass_acc",  ib_mass_acc)
+      call hdf5_append_scalar(file_id, "scalars/ib_eint_acc",  ib_eint_acc)
+      call hdf5_append_scalar(file_id, "scalars/ib_ekin_acc",  ib_ekin_acc)
+      call hdf5_append_scalar(file_id, "scalars/ib_egrav_acc", ib_egrav_acc)
+      call hdf5_append_scalar(file_id, "scalars/ib_mom_acc",   ib_mom_acc)
+      call hdf5_append_scalar(file_id, "scalars/ib_work",      ib_work)
+      call hdf5_append_scalar(file_id, "scalars/ib_impulse",   ib_impulse)
     end if
+    ! energy budget of the active grid
+    call hdf5_append_scalar(file_id, "scalars/E_grid",    e_grid)
+    call hdf5_append_scalar(file_id, "scalars/E_bomb_in", e_bomb_in)
+    call hdf5_append_scalar(file_id, "scalars/E_Ni_in",   e_Ni_in)
+    call hdf5_append_scalar(file_id, "scalars/E_rad_out", e_rad_out)
+    call hdf5_append_scalar(file_id, "scalars/E_resid",   e_resid)
 
   end if
 

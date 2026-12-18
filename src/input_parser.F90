@@ -80,6 +80,22 @@ subroutine input_parser
 !********************** Inner boundary ****************************************
 
   call get_string_parameter('innerBC',innerBC,opt)
+  ! optional: keep the inner boundary a rigid wall (v(iBC) = 0, no excision)
+  ! until this time [s]; default 0 = inflow rule from t = 0
+  call get_optional_double_parameter('ib_wall_tend',ib_wall_tend)
+  ! negative: wall for the duration of the thermal bomb (ib_wall_tend = bomb_tend)
+  if (ib_wall_tend < 0.0d0) then
+     if (initial_data.eq."Thermal_Bomb") then
+        ib_wall_tend = bomb_tend
+     else
+        write(6,*) "WARNING: ib_wall_tend < 0 needs a Thermal_Bomb; using 0"
+        ib_wall_tend = 0.0d0
+     end if
+  end if
+  if (ib_wall_tend > 0.0d0) write(6,*) "inner boundary is a wall until t [s] =", ib_wall_tend
+  ! optional: timestep limit for the falling inner-boundary face (0 = off)
+  call get_optional_double_parameter('ib_dt_eta',ib_dt_eta)
+  if (ib_dt_eta > 0.0d0) write(6,*) "inner-boundary timestep limit, eta =", ib_dt_eta
 
 !********************** WHEN TO DO THINGS *************************************
 
@@ -227,6 +243,19 @@ contains
         read(line_string,"(e20.15)") par
 
     end subroutine get_double_parameter
+
+    subroutine get_optional_double_parameter(parname,par)
+        ! leaves par (its default) untouched if parname is not in the file
+        implicit none
+        character(*) parname
+        character*256 line_string
+        real*8 par
+
+        call get_string_parameter(parname,line_string,.true.)
+        if(trim(adjustl(line_string)).eq."NOTTHERE") return
+        call get_double_parameter(parname,par,.false.)
+
+    end subroutine get_optional_double_parameter
 
     subroutine get_integer_parameter(parname,par,opt)
 

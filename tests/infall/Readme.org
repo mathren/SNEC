@@ -1,0 +1,211 @@
+#+title: Inner boundary backreaction tests (radiation on)
+#+options: ^:{}
+#+startup: inlineimages
+
+Does the gas that falls through the inner boundary act back on the gas still
+outside? Short answer:
+
+- Swallowed gas never acts on the outer flow.
+- Supersonic infall: the outer flow does not notice the boundary.
+- Subsonic infall: the outer flow does respond, because it loses the support of
+  the gas below. It is pulled in, not pushed out.
+
+Current results (wall until =bomb_tend=, timestep limit at the falling boundary, energy
+bookkeeping): [[./report_ib.org]]. It supersedes [[./report_7d50.org]] and the numbers below
+where they differ. The 0.7d50 case was dropped.
+
+Two alternative boundary rules (=bc1=: velocity copied from face iBC+1; =bc2=: acceleration
+copied from face iBC+1) were tested and removed from the code: they hold the gas up and push
+on the outflow. [[./report_ib.org]] documents the results; the tests below cover only the
+current rule.
+
+* How to run
+
+From the =SNEC= root, after =make= and with =SNEC_DIR= set:
+#+begin_src bash
+  export INFALL_RUNS=$PWD/tests/infall/runs_ib INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=3.0d-3"
+  NPROC=16 python3 tests/infall/run_tests.py ./snec      # run + analyze
+  python3 tests/infall/run_tests.py --analyze-only       # analyze only
+  python3 tests/infall/plot_report.py                    # figures_7d50/
+#+end_src
+- =../../parameters= is the template for every run.
+- Without =INFALL_RUNS= the output goes to =tests/infall/runs/=. Figures go to
+  =figures_7d50/=, or to =$INFALL_FIGS= if set.
+- =INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=3.0d-3"= adds or overrides lines of the
+  =parameters= file in every run. Note: with =ib_dt_eta= > 0 the timestep differs between
+  paired runs, which weakens the supersonic test. Keep it 0 for the paired tests.
+- =INFALL_ONLY='^E7.0(early)?_(ref|noise|super|sub)'= runs and analyzes only the runs whose
+  name matches this regular expression (here: the paired tests, not the full and ghost runs).
+- Run directories (not in git, see =.gitignore=):
+  | Directory          | Build / parameters                                   | Used for |
+  |--------------------+------------------------------------------------------+----------|
+  | =runs/=            | no wall, no timestep limit (1.27e51 erg deposited)   | older numbers below |
+  | =runs_ib/=         | =ib_wall_tend=-1=, =ib_dt_eta=3e-3= (1.59e51 erg)    | cost, energy budget, full run |
+  | =runs_ib_nolim/=   | =ib_wall_tend=-1=, =ib_dt_eta=0= (paired tests only; full and ghost runs are links to =runs_ib/=) | matched-timestep pairs |
+- Wall times in the output are measured with all runs in parallel: only comparable
+  to each other.
+- Finished runs (with a =done= file) are skipped: delete the run directory after
+  changing the source.
+- The hooks (=src/bc_test.F90=) do nothing unless =bc_test.nml= is in the run directory.
+
+* Names and units
+
+| Name     | Meaning                                                      |
+|----------+--------------------------------------------------------------|
+| =ref=      | Reference: boundary where =hydro_rad= puts it                  |
+| =noise=    | Same as =ref= with half the timestep: sets the numerical noise |
+| =super_fN= | Boundary moved out to N r_{0}, where infall is supersonic       |
+| =sub_fN=   | Boundary moved out to N r_{0}, where infall is subsonic         |
+| =full=     | Run from t = 0 to 86 400 s                                   |
+| =ghost=    | Swallowed gas corrupted on purpose                           |
+
+r_{0} = =rBC_initial= = 1.595e8 cm. Positive Mach number means infall. t_{0} is the
+time at which the boundary is moved. Everything is for 7d50 erg and the farmer23
+progenitor, unless stated otherwise.
+
+* Boundary velocity
+
+Notation: $b$ (=iBC=) is the boundary face and $b+1$ the next face outward.
+$\Delta t = (\Delta t^{n+1} + \Delta t^{n})/2$ (=dtv=). $P_b$ and $Q_b$ are the pressure and
+artificial viscosity of the innermost active zone, centered at $\bar{r}_b$ (=cr=). "old" and
+"new" are the values before and after the velocity update.
+
+All gas outside the boundary, including face b+1, follows the normal momentum equation:
+
+\begin{equation}
+v_i^{\mathrm{new}} = v_i^{\mathrm{old}} - \Delta t \left[ \frac{G m_i}{r_i^2}
+  + 4\pi r_i^2\, \frac{P_i - P_{i-1}}{\Delta \bar{m}_{i-1}}
+  + 4\pi\, \frac{\bar{r}_i^2 Q_i - \bar{r}_{i-1}^2 Q_{i-1}}{\Delta \bar{m}_{i-1}} \right],
+  \qquad i > b
+\end{equation}
+
+where $\Delta\bar{m}_i$ (=delta_cmass(i)=) is the mass between the centers of zones i and i+1,
+and $\Delta m_i$ (=delta_mass(i)=) below is the mass of zone i.
+
+The boundary is a solid wall unless the gas above is falling in, and always until
+=ib_wall_tend= (=-1=: until =bomb_tend=):
+
+\begin{equation}
+v_b^{\mathrm{new}} = 0 \qquad \text{if } v_{b+1}^{\mathrm{new}} \ge 0 \text{ or } t < t_{\mathrm{wall}}
+\end{equation}
+
+Otherwise the face follows the same momentum equation with no pressure or viscosity below
+it, $P_{b-1} = Q_{b-1} = 0$ (vacuum), so gravity and the pressure above pull it inward:
+
+\begin{equation}
+v_b^{\mathrm{new}} = v_b^{\mathrm{old}} - \Delta t \left[ \frac{G m_b}{r_b^2}
+  + 4\pi r_b^2\, \frac{P_b}{\Delta m_b / 2}
+  + 4\pi\, \frac{\bar{r}_b^2 Q_b}{\Delta m_b / 2} \right]
+\end{equation}
+
+The face then moves as $r_b^{\mathrm{new}} = r_b^{\mathrm{old}} + \Delta t^{n+1}\, v_b^{\mathrm{new}}$,
+and a zone is swallowed once its inner face is below the excision radius.
+
+* Experiments
+
+** The flow at the boundary
+
+Runs: =E7.0_ghost_ref= (to 40 s), =E7.0_full= (after 40 s)
+
+- What we do :: nothing special: the model runs with the current boundary condition,
+  and we record the Mach number just outside the boundary.
+- What it probes :: which regime the boundary is in, and when. Sound cannot travel
+  outward through supersonic infall, so this tells when the boundary can matter.
+
+[[./figures_7d50/mach_boundary.png]]
+
+- What we see :: the gas first moves outward and the boundary is a solid wall (red
+  band, to 6.8 s). Infall then starts subsonic (orange band) and becomes
+  supersonic at 11.7 s. It comes close to Mach 1 again around 30 s, but stays above.
+  The sawtooth comes from zones being swallowed one at a time.
+- Conclusion :: the boundary can only influence this model in the first ~12 s.
+
+** Corrupting the swallowed gas
+
+Runs: =E7.0_ghost_ref=, =E7.0_ghost_bad=
+
+- What we do :: from 1 to 40 s we multiply the density of all swallowed zones by 10
+  and their temperature by 2, then compare with an untouched run.
+- What it probes :: whether the code ever uses the state of swallowed gas to evolve
+  the gas outside, e.g. through pressure, viscosity or radiation.
+- What we see :: no plot, because there is nothing to show: all active zones are
+  identical to the last bit in all 781 outputs compared (116 wall/outflow, 94
+  subsonic, 571 supersonic).
+- Conclusion :: once swallowed, gas has no influence at any Mach number. This says
+  nothing about the motion of the boundary itself, which the next tests probe.
+
+** Where the boundary is moved to
+
+:Note:
+I don't think this is a very useful test: the lack of influence should
+be true only at the inner boundary, not everywhere!
+:end:
+
+Runs: =E7.0early_ref=, =E7.0_ref=
+
+- What we do :: pick a time t_{0} and move the boundary outward, deleting gas that the
+  reference run keeps following. The figure shows the flow at t_{0} and the
+  positions chosen.
+- What it probes :: if the boundary has no influence, the gas outside it should not
+  notice that the gas below was replaced by the boundary.
+
+[[./figures_7d50/test_boundaries.png]]
+
+- What we see :: at 300 s (right), 30 and 70 r_{0} are in supersonic infall (above the
+  dashed line) and 170 r_{0} is in subsonic infall. At 8 s (left), infall has just
+  started and 5 r_{0} is subsonic. The boundary lands on the next zone face
+  outward, where the Mach number is slightly lower than at the line.
+
+*** Moved boundary at 300 s: supersonic against subsonic
+
+Runs: =E7.0_ref=, =E7.0_noise=, =E7.0_super_f30=, =E7.0_super_f70=, =E7.0_sub_f170=
+
+- What we do :: move the boundary to 30, 70 or 170 r_{0} in the same flow.
+- What it probes :: whether the sonic point separates "no influence" from
+  "influence", as expected if information travels at the speed of sound.
+
+[[./figures_7d50/response_E7.0.png]]
+
+Largest pressure change of each shell (left) and at each time (right). Gray is the
+numerical noise: anything below it is not significant.
+
+- What we see :: at 30 r_{0} (blue) the change is below 1e-8. At 70 r_{0} (orange) it is
+  below the noise near the boundary, and reaches 5e-4 far out, slightly above the
+  local noise. At 170 r_{0} (red) it reaches 10%, about 70 times the noise, then
+  fades after ~600 s as the affected shells are swallowed.
+- Conclusion :: a supersonic boundary does not affect the gas outside, a subsonic
+  one does. The small drift at 70 r_{0} peaks far from the boundary, so it does not look
+  like a signal from it, but its origin was not traced.
+
+*** Moved boundary at 8 s: when infall has just started
+
+Runs: =E7.0early_ref=, =E7.0early_noise=, =E7.0early_sub_f5=
+
+- What we do :: the same test at 8 s, moving the boundary to 5 r_{0}.
+- What it probes :: the short subsonic phase that the real boundary goes through.
+
+[[./figures_7d50/response_E7.0early.png]]
+
+- What we see :: the pressure changes by up to 27% within a few seconds, again about 70
+  times the noise. Shells that start beyond ~22 r_{0} are affected less than the
+  noise: the signal has not reached them by 24 s.
+- Conclusion :: in the first seconds, the flow depends on where the boundary is. This
+  is the phase to check before trusting fallback masses.
+
+** Push or pull?
+
+Runs: =E7.0early_sub_f5=, =E7.0_sub_f170=
+
+- What we do :: take the two subsonic runs above and keep the sign of the change.
+- What it probes :: backreaction would push: higher pressure, gas slowed or thrown
+  outward. Losing support does the opposite.
+
+[[./figures_7d50/rarefaction.png]]
+
+- What we see :: the pressure change is negative everywhere it is significant. The
+  deficit is largest next to the boundary and spreads to shells further out with
+  time. Curves start further right at later times because the inner shells
+  have been swallowed.
+- Conclusion :: this is a rarefaction, i.e. suction. The boundary does not push on
+  infalling gas. The response is physical: in subsonic flow the gas below holds up
+  the gas above, and removing it must be felt.

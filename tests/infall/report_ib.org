@@ -1,0 +1,478 @@
+#+title: Inner boundary of SNEC+fb: cost, energy budget and feedback on the outflow (7d50 erg)
+#+date: <2026-12-18 Fri>
+#+options: toc:nil num:t ^:{}
+#+startup: inlineimages
+
+This report supersedes the numbers in [[./report_7d50.org]]. It uses the current code:
+wall until =bomb_tend=, timestep limiter at the falling boundary, energy bookkeeping.
+
+*Code change after this report:* the alternative boundary rules =bc1= and =bc2= and their test
+runs were removed from the code and from the test scripts, because of the results below
+(section Alternative boundary conditions). The current rule (=bc0=) is unchanged: the first
+10 s of the 7d50 run are bitwise identical before and after the removal. The runs
+=E7.0_full_bc0=, =E7.0_sub_f170_bc0= and =E7.0early_sub_f5_bc0= are now called =E7.0_full=,
+=E7.0_sub_f170= and =E7.0early_sub_f5=. The bc1 and bc2 numbers below are a record; the
+scripts no longer produce them.
+
+* Result
+
+| Question                                                      | Answer                                                                                                                                                                                                                                                                                         |
+|---------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Does the gas swallowed by the boundary act on the outer flow? | *No.* Corrupting it changes 0 active values in 781 dumps.                                                                                                                                                                                                                                        |
+| Does the current boundary push on the gas?                    | *Only while it is a wall, before 9.6 s.* Impulse J_{IB} = 7.5e41 g cm s^{-1} (for scale: 26 % of the outward momentum of the gas at 4e4 s). After 9.6 s it applies no force: J_{IB} is constant. In subsonic infall (9.6 to 17.5 s) the gas above responds with a pressure deficit (suction), not a push. |
+| Does the outer flow depend on the boundary position?          | *Supersonic: no. Subsonic: yes.* Boundary moved into supersonic gas (Ma 1.06 to 2.52): abs(\Delta{}P/P) <= 4e-4, noise 7e-4. Into subsonic gas (Ma 0.13): \Delta{}P/P = -27 %, 400 times the noise.                                                                                                            |
+| When is the infall supersonic?                                | After 17.5 s. The margin is small: Ma = 1.03 at 55 s.                                                                                                                                                                                                                                          |
+| Is energy conserved?                                          | *Yes, to a few percent.* =bc0=: between +1.05 % and -2.6 % of E_{bomb} over 1 day (=bc1=, =bc2=: +1.46 %). Without the limiter: -150 % at 3000 s.                                                                                                                                                         |
+| What does the timestep limiter cost?                          | 8 times more steps, 3.2 times more wall time for the 1-day run.                                                                                                                                                                                                                                |
+| What sets the remnant mass?                                   | The wall during the bomb: 7.23 Msun with the wall until =bomb_tend= (1.59e51 erg deposited), 9.37 Msun without it (old suite, 1.27e51 erg). The limiter changes M_{acc} by at most 0.06 Msun (0.8 %) at 3000 s.                                                                                     |
+| Do the alternative boundaries (bc1, bc2) act on the outflow?  | *Yes, they push.* Remnant 4.46 Msun instead of 7.23 Msun, J_{IB} 135 times larger, ejecta kinetic energy +9 %.                                                                                                                                                                                      |
+
+* Setup
+
+- Code :: branch =testing_infall= at =b739d98= plus uncommitted edits (energy
+  bookkeeping, wall, limiter, test hooks in =src/bc_test.F90=). Binary:
+  =tests/infall/runs_ib/snec_ib=.
+- Parameters :: =ib_wall_tend = -1= (wall until =bomb_tend= = 0.01 s, so the whole bomb is
+  deposited), =ib_dt_eta = 3.0d-3= (limiter, see Cost).
+- Progenitor, grid :: =profile_end.short=, =profile_end.iso.dat=, =GridPattern.data= in
+  =/home/mrenzo/Runs/LMXRB/CCSN_progenitors/farmer23/SNEC_input=. 12.12 Msun, 1.005 Rsun,
+  2442 zones, 1.4 Msun excised.
+- Explosion :: thermal bomb, =final_energy = 7.0d50=. It deposits E_{bomb} = 1.590e51 erg.
+- Physics :: =radiation = 1=, Paczynski EOS, no Ni heating (E_{Ni} = 0), =innerBC = "inflow"=.
+- Runs :: 29 runs at once on a 24-core, 32-thread CPU. We dropped the case =E0.7=.
+  The older suite in =runs/= has no wall and no limiter (1.27e51 erg deposited).
+
+| Symbol           | Meaning                                                                       |
+|------------------+-------------------------------------------------------------------------------|
+| b, iBC           | Index of the inner boundary face. Face b+1 is the next face outward.          |
+| r_{0}               | =rBC_initial= = 1.595e8 cm.                                                     |
+| Ma               | Mach number -v/c_{s} at face b+1. Ma > 0 is infall.                              |
+| E_{bomb}            | Thermal energy deposited by the bomb.                                         |
+| E_{grid}            | Internal + kinetic + gravitational energy of the active zones.                |
+| E_{acc}             | The same three energies of the gas that left through the boundary.            |
+| E_{rad}             | Energy radiated through the surface.                                          |
+| W_{IB}, J_{IB}         | Work and impulse of the force that the boundary rule applies to face b.       |
+| M_{acc}             | Mass that left through the boundary, without the 1.4 Msun excised at t = 0.   |
+| \eta                | =ib_dt_eta=. The limiter keeps \Delta{}t <= \eta max(abs(v_{b}), c_{s}) / abs(a_{b}).              |
+| t_{0}               | Time at which a test moves the boundary.                                      |
+| \Delta{}P/P             | Pressure of a test run divided by the pressure of its reference, minus 1.     |
+| c_{s}, v_{b}, a_{b}       | Sound speed; velocity and acceleration of face b.                             |
+| E_{Ni}              | Energy of Ni heating (zero in these runs).                                    |
+| Msun             | Solar mass.                                                                   |
+| =ref=              | Reference run: the boundary is where the code puts it.                        |
+| =noise=            | The reference run with half the timestep. Its difference to =ref= is the noise. |
+| =super_fN=, =sub_fN= | Boundary moved to N r_{0} at t_{0}, where the infall is supersonic or subsonic.     |
+| =full_bcK=         | Run from t = 0 to 86 400 s with boundary rule bcK (K = 0, 1, 2).              |
+| =ghost=            | Run in which the swallowed gas is corrupted on purpose.                       |
+
+* Cost
+
+- Done :: the 17 =E7.0= runs of the old suite (=runs/=, no wall, no limiter) and of the current
+  suite (=runs_ib/=). Each suite ran with 29 jobs at once, so wall times compare only between
+  the two suites.
+- Expected :: about 7 times more steps from the limiter (to 3000 s: 28 000 steps without,
+  about 190 000 with \eta = 3e-3).
+- Outcome :: 8 times more steps and 3.2 times more wall time for the 1-day run.
+
+| Runs                               | Steps old      | Steps new        | Wall old [s] | Wall new [s] |
+|------------------------------------+----------------+------------------+--------------+--------------|
+| 1512 0._full_0 = 34400 s           | 32 000         | 257 000          |         1360 |         4288 |
+| =E7.0_full_bc1=                      | 206 000        | 1 796 000        |         2486 |       10 036 |
+| =E7.0_full_bc2=                      | 197 000        | 1 744 000        |         2484 |       10 546 |
+| 7 paired runs at 300 s (888 s end) | 42 000--62 000 | 111 000--160 000 |    900--1597 |   2747--3779 |
+| 5 paired runs at 8 s (24 s end)    | 6000--12 000   | 10 000--16 000   |     173--610 |     574--810 |
+| 2 ghost runs (40 s)                | 3000           | 23 000           |     247--248 |     746--766 |
+#+TBLFM: $1=@7$5.0_full_@0$55= (86 400 s)
+
+Steps grow by 8 to 9 times in the full runs, 2.6 to 3.5 times in the paired runs and 1.3 to 2.3
+times in the 8 s runs. Wall time grows by 1.3 to 4.2 times.
+
+- The wall time per step drops from 42 ms to 17 ms in the 1-day run, so the wall time grows
+  less than the steps. The cause is not investigated.
+- Steps of =E7.0_full= by time: 17 % before 100 s, 40 % in 100--1000 s, 30 % in
+  1000--10^{4} s, 11 % after 10^{4} s. After 10^{4} s the logged step ranges from 1e-3 s to
+  4 s; after 3e4 s the mean step is 4.2 s.
+- Four runs alone on the machine did 220 steps/s each (=E7.0_full_bc1=, =E7.0_full_bc2= and the two
+  dropped =E0.7= runs, measured over 11 min). *Estimate, not measured*: the 1-day =bc0= run takes 20 min alone. A 7-day run
+  needs about 380 000 steps (257 000 plus 125 000 more at the mean step of 4.2 s), so about
+  29 min. The previous grid took 15.5 min for its 11 seven-day runs at once, without the limiter.
+  The limiter roughly doubles the cost of the grid. One measured 7-day run would settle it
+  (about 30 min).
+- =bc1= and =bc2= need 1.7 to 1.8 million steps for 86 400 s: the limiter is built for the
+  falling boundary of =bc0= and also slows these two.
+
+* Energy budget
+
+The residual is
+
+\begin{equation}
+E_{\mathrm{res}} = E_{\mathrm{grid}} + E_{\mathrm{acc}} + E_{\mathrm{rad}} - E_{\mathrm{bomb}} - E_{\mathrm{Ni}} - W_{\mathrm{IB}} - E_{\mathrm{grid}}(0).
+\end{equation}
+
+It is zero if the budget closes. The kinetic and gravitational parts of $E_{\mathrm{grid}}$ are
+face-centred, like the momentum equation. Zones swallowed by the boundary are booked with the
+state of the last committed step.
+
+- Done :: all runs record E_{res} in =conservation.dat= (20 columns).
+- Expected :: |E_{res}| well below E_{bomb}.
+- Outcome :: |E_{res}| <= 2.6 % of E_{bomb} in every run (table below).
+
+#+caption: Left: E_{res}/E_{bomb} for the current boundary (bc1, bc2: +1.46 %, no longer plotted). Right: the terms of E_{acc}.
+#+attr_org: :width 900
+#+attr_latex: :width \textwidth
+[[./figures_ib/energy_budget.png]]
+
+Budget of =E7.0_full= at 86 004 s:
+
+| Term                  |       erg | / E_{bomb} |
+|-----------------------+-----------+---------|
+| E_{bomb}                 | +1.590e51 |       1 |
+| E_{grid}(end) - E_{grid}(0) | +1.452e51 |  +0.913 |
+| E_{acc}, internal        | +8.638e50 |  +0.543 |
+| E_{acc}, kinetic         | +2.031e52 |  +12.77 |
+| E_{acc}, gravitational   | -2.108e52 |  -13.25 |
+| E_{acc}, total           |  +9.70e49 |  +0.061 |
+| E_{rad}                  |   +3.4e45 |   +2e-6 |
+| W_{IB}                   |   -5.5e35 |  -3e-16 |
+| *E_{res}*               |  *-4.15e49* |  *-0.026* |
+
+- E_{res} is +0.22 % at 0.05 s, right after the bomb, then grows to +0.86 % at 5 s and
+  +1.04 % at 10 s while the boundary is a closed wall (W_{IB} = 0). It stays flat at +1.05 % to
+  20 s. It is the same for all three boundary rules, which share the wall phase, and for different
+  timestep histories (0.860 % in =E7.0_ghost_ref= and 0.867 % in =E7.0early_ref= at 5 s). It stays at
+  +0.96 to +1.03 % to 24 and 40 s in the runs without excision. The wall may cause it; this
+  suite cannot tell. Its source is not identified.
+- With the current boundary E_{res} drifts to -2.6 % while the boundary swallows 5.7 Msun.
+  A step-by-step check in an earlier run (not in this suite) showed exact booking at excision
+  and pointed to the steps just before each excision as the source of the drift.
+- Size of the error: 7 % of the final E_{grid}, 43 % of the net energy that left (+9.7e49 erg),
+  0.2 % of the swallowed kinetic or gravitational energy (2.1e52 erg).
+- If nothing left, E_{grid} would end at E_{grid}(0) + E_{bomb} = 7.19e50 erg. It ends at
+  5.81e50 erg: 9.7e49 erg left with the swallowed gas and 4.1e49 erg is the residual.
+- The swallowed gas takes 0.54 E_{bomb} as internal energy.
+
+E_{res} / E_{bomb} of all runs (current suite), in %:
+
+| Runs                         | End time |     E_{res} at the end | Largest abs(E_{res}) |
+|------------------------------+----------+---------------------+-------------------|
+| =E7.0_full=                | 86 005 s |               -2.61 |              2.61 |
+| =E7.0_full_bc1=, =E7.0_full_bc2= | 86 001 s |               +1.46 |              1.46 |
+| =ref=, =noise= at 300 s          | 888 s    |               -1.16 |              1.16 |
+| =super_f30=, =super_f70=         | 888 s    |        -0.14, -0.12 |              1.05 |
+| =sub_f170=, =bc1=, =bc2=       | 888 s    | -0.12, +0.28, -0.11 |              1.05 |
+| =E7.0_ghost_*= (2 runs)        | 40 s     |               +0.97 |              1.05 |
+| =E7.0early_*= (5 runs)         | 24 s     |      +0.96 to +1.03 |      1.00 to 1.03 |
+
+*Effect of the limiter.* Two 3000 s runs with the same parameters, one with \eta = 0 (scratch run,
+not in the suite) and one with \eta = 3e-3 (this suite). Energies in 1e49 erg.
+
+| Quantity at 3000 s  |  \eta = 0 | \eta = 3e-3 |
+|---------------------+--------+----------|
+| M_{acc} [Msun]         |  5.084 |    5.084 |
+| E_{grid}               |  58.19 |    57.59 |
+| E_{acc}, internal      |  85.88 |    86.24 |
+| E_{acc}, kinetic       |    722 |     1663 |
+| E_{acc}, gravitational |  -1033 |    -1738 |
+| E_{res}                | -238.4 |    -3.05 |
+| E_{res} / E_{bomb}        | -150 % |   -1.9 % |
+
+The limiter does not change the outer flow: M_{acc} is equal and E_{grid} differs by 1 %. It
+changes the booking of the swallowed gas: its kinetic and gravitational energy grow by a factor 2.3
+and 1.7, and E_{res} falls from -150 % to -1.9 % of E_{bomb}.
+
+* Flow at the boundary
+
+- Done :: no manipulation. The run uses the current boundary. We record Ma at face b+1.
+- Expected :: Ma > 1 soon after infall starts. The older suite had Ma >= 1.29 after 40 s.
+- Outcome :: the infall becomes supersonic later and with less margin.
+
+#+caption: Ma at face b+1. Dense dumps to 40 s (=E7.0_ghost_ref=), then =E7.0_full=.
+#+attr_org: :width 600
+#+attr_latex: :width 0.6\textwidth
+[[./figures_ib/mach_boundary.png]]
+
+| Phase           | Time          | What the boundary does                       |
+|-----------------+---------------+----------------------------------------------|
+| Wall / outflow  | to 9.6 s      | v_{b} = 0: solid wall, supports the gas above  |
+| Subsonic infall | 9.6--17.5 s   | Falls freely, launches a rarefaction         |
+| Supersonic      | from 17.5 s   | Ma = 1.03 at 55 s, 2.3 at 200 s, 3.4 at 86 400 s |
+
+- The older suite (no wall, 1.27e51 erg deposited) had the wall phase to 6.8 s and supersonic
+  infall from 11.7 s. The cause of the difference was not isolated. It includes the larger
+  deposited energy (1.59e51 erg).
+- After the first supersonic dump the boundary never returns to Ma < 1.
+- The number of supersonic zones between the boundary and the sonic point (the buffer) varies
+  from 1 to 19. It is thin in 20--100 s (median 2 zones, 81 % of the dumps have 2 or fewer) and
+  after 10^{4} s (median 2, 76 % with 2 or fewer). In 100--10^{4} s it is 3 to 18 zones (median 10--13).
+- The boundary ends 4 zones below the turnaround (m = 7.08 against 7.14 Msun at 4e4 s).
+- Photons are trapped: -v \tau/c >= 5.2e4 at face b+1 after 20 s.
+
+#+caption: Zone index (top) and radius (bottom) of the boundary, the sonic zone and the turnaround (v = 0). The radius of the boundary falls between excisions.
+#+attr_org: :width 600
+#+attr_latex: :width 0.6\textwidth
+[[./figures_ib/boundary_sonic_E7.0_full.png]]
+
+* Does the boundary act on the outer flow?
+
+** Test 1: corrupt the swallowed gas
+
+- Done :: from 1 to 40 s, the density of all excised zones is multiplied by 10 and their
+  temperature by 2. Radius, velocity, density, temperature, pressure and luminosity of all active
+  zones are compared with an unmodified run.
+- Expected :: no difference, if no information leaks out of the excised zones.
+- Outcome :: no difference.
+
+| Regime         | Dumps | Active values that differ |
+|----------------+-------+---------------------------|
+| Wall / outflow |   173 |                         0 |
+| Subsonic       |   150 |                         0 |
+| Supersonic     |   458 |                         0 |
+
+*Pass*: the active zones are bitwise identical.
+
+** Test 2: move the boundary
+
+- Done :: at t_{0} the excision radius moves outward and deletes gas that the reference run
+  still resolves. The timestep is the same in both runs (=dt_cap=, no limiter, \eta = 0). The
+  reference run is =ref=; =noise= repeats it with half the timestep. We compare pressure and
+  velocity in the zones that lie 5 or more zones beyond the sonic point (supersonic tests) or
+  beyond the new boundary (subsonic tests), and 10 or more zones below the shock, from t_{0} to
+  the end of the run.
+- Expected :: if the boundary does not influence the flow, the gas outside it does not
+  change beyond the noise. The infall leaves the domain through the inner boundary. When it is
+  supersonic, all characteristics leave the domain and the boundary needs no condition. When it is
+  subsonic, one characteristic enters from the boundary, so the boundary can act on the gas above
+  it [[PoinsotLele1992]], [[LeVeque2002]].
+- Outcome :: *Supersonic: no response. Subsonic: a large response.* Moved into supersonic gas
+  (Ma 1.06 to 2.52), the pressure changes by at most 4e-4, below the noise (7e-4). Moved into
+  subsonic gas (Ma 0.13), the pressure falls by 27 %, 400 times the noise.
+
+t_{0} = 300 s. \Delta{}P/P is the value at the point of largest difference.
+
+| Run          | Boundary [r_{0}] | Ma there |    \Delta{}P/P | max abs(\Delta{}v)/c_{s} | Result                                   |
+|--------------+---------------+----------+---------+----------------+------------------------------------------|
+| noise        |            -- |       -- | -6.7e-4 |         5.4e-4 | noise level                              |
+| =super_f30=    |          37.8 |     2.52 | +6.3e-6 |         3.1e-6 | pass                                     |
+| =super_f70=    |          72.5 |     1.63 | +3.0e-4 |         1.0e-4 | pass                                     |
+| =super_f104=   |         105.5 |     1.06 | -3.6e-4 |         9.4e-4 | pass; \Delta{}P below noise, \Delta{}v 1.7 times noise |
+| =sub_f170= |         172.5 |     0.13 |   *-0.27* |           *0.31* | *responds: suction*                        |
+
+The boundary lands on the first zone face at or above the requested radius (30, 70, 104 and
+170 r_{0}). The sonic point is at 112.6 r_{0} (zone 189); =super_f104= lands one zone below it.
+
+t_{0} = 8 s. The gas at the new boundary is at rest at t_{0} (Ma = 0.00). The pressure response
+grows from 9 s. The infall at the natural boundary of =ref= starts at 9.6 s.
+
+| Run        | Boundary [r_{0}] | \Delta{}P/P    | max abs(\Delta{}v)/c_{s} | Result      |
+|------------+---------------+---------+----------------+-------------|
+| noise      | --            | -6.4e-3 | 5.2e-3         | noise level |
+| =sub_f5= | 5.9           | *-0.46*   | *1.0*            | *responds*    |
+
+- In the production suite (limiter on) the timesteps of the paired runs differ, and the
+  supersonic differences are 4e-4 to 6e-4, which is 1.5 to 2.3 times that suite's noise (2.7e-4).
+  With matched timesteps =super_f30= falls from 6.2e-4 to 6.3e-6. This is why the pairs were rerun
+  with \eta = 0.
+- Supersonic :: no response above the noise in pressure. For =super_f30= and =super_f70= the
+  largest differences occur at the end of the run (900 s) and far from the boundary (pressure
+  at 1750 and 1800 r_{0}), and grow slowly with time. They do not look like a signal from the
+  boundary. Their origin was not traced.
+- =super_f104= :: the largest differences (pressure 3.6e-4, velocity 9.4e-4 c_{s}) are in zone
+  198 (120 r_{0}), 9 zones above the sonic point, at 348 s. The noise run peaks in the same
+  region (zones 195 to 197, at 396 to 408 s). The velocity is 1.7 times the noise (5.4e-4), the
+  pressure 0.5 times (6.7e-4). One run cannot show whether this is a weak response from a
+  boundary one zone below the sonic point or noise.
+- Subsonic :: the largest /positive/ pressure change is +1.8e-4, below the noise: there is no
+  measurable push, only a deficit. The deficit spreads outward in mass as a rarefaction.
+
+#+caption: Ma at t_{0} in the reference runs, and where the boundary is moved to.
+#+attr_org: :width 900
+#+attr_latex: :width \textwidth
+[[./figures_ib/test_boundaries.png]]
+
+#+caption: t_{0} = 300 s. Largest pressure change per shell (left) and per time (right).
+#+attr_org: :width 900
+#+attr_latex: :width \textwidth
+[[./figures_ib/response_E7.0.png]]
+
+#+caption: Same for t_{0} = 8 s.
+#+attr_org: :width 900
+#+attr_latex: :width \textwidth
+[[./figures_ib/response_E7.0early.png]]
+
+#+caption: Pressure change in the two subsonic tests with the current boundary. Curves start at the innermost surviving shell.
+#+attr_org: :width 900
+#+attr_latex: :width \textwidth
+[[./figures_ib/rarefaction.png]]
+
+** Force and work of the boundary
+
+- Done :: the code integrates the force that the boundary rule adds to face b, on top of
+  gravity, pressure and viscosity: the work W_{IB} and the impulse J_{IB}. Positive J_{IB}
+  is outward.
+- Expected :: zero force for the current boundary after the wall phase (free fall into vacuum).
+- Outcome :: as expected. J_{IB} of =bc0= reaches 99.9 % of its final value at 10 s, when the
+  wall ends. The work is round-off (1e-15 E_{bomb}).
+
+| Boundary | J_{IB} at 10 s [g cm s^{-1}] | J_{IB} at 86 400 s | W_{IB} at 86 400 s [erg] | W_{IB} / E_{bomb} |
+|----------+------------------------+-----------------+-----------------------+-------------|
+| bc0      |                7.49e41 |         7.49e41 |               -5.5e35 |      -3e-16 |
+| bc1      |                7.56e41 |         1.01e44 |               -7.2e47 |     -4.5e-4 |
+| bc2      |                7.56e41 |         1.01e44 |               -7.3e47 |     -4.6e-4 |
+
+For =bc1= and =bc2= the boundary keeps applying a force during the whole run: J_{IB} is 135 times
+larger than for =bc0=, because it supports the gas against gravity. Its work is small
+(-4.5e-4 E_{bomb}): it removes energy from the grid.
+
+* Alternative boundary conditions
+
+Notation: v_{i}^{old} and v_{i}^{new} are the velocity of face i before and after the update,
+\Delta{}t is the timestep, m_{b} the mass inside face b, \Delta{}m_{b} the mass of zone b,
+P_{b} and Q_{b} the pressure and artificial viscosity of that zone, \bar{r}_{b} its centre radius.
+All three rules set v_{b}^{new} = 0 (wall) if v_{b+1}^{new} >= 0. If v_{b+1}^{new} < 0:
+
+- bc0, current :: free fall. The momentum equation with no pressure or viscosity below the boundary.
+
+\begin{equation}
+v_b^{\mathrm{new}} = v_b^{\mathrm{old}} - \Delta t \left[ \frac{G m_b}{r_b^2}
+  + 4\pi r_b^2\, \frac{P_b}{\Delta m_b / 2}
+  + 4\pi\, \frac{\bar{r}_b^2 Q_b}{\Delta m_b / 2} \right]
+\end{equation}
+
+- bc1 :: the velocity of the face above.
+
+\begin{equation}
+v_b^{\mathrm{new}} = v_{b+1}^{\mathrm{new}}
+\end{equation}
+
+- bc2 :: the acceleration of the face above, never outward.
+
+\begin{equation}
+v_b^{\mathrm{new}} = \min\left(0,\; v_b^{\mathrm{old}} + v_{b+1}^{\mathrm{new}} - v_{b+1}^{\mathrm{old}}\right)
+\end{equation}
+
+- Done :: =bc1= and =bc2= ran from t = 0 to 86 400 s (=E7.0_full_bc1=, =E7.0_full_bc2=) and as
+  moved boundaries in Test 2.
+- Expected :: if they were harmless, the gas above the =bc0= turnaround (m = 7.14 Msun) would
+  move as in =bc0=. They would differ only in what happens to the gas that falls in.
+- Outcome :: *They push.* Both hold the gas on the boundary: 0.006 Msun is swallowed in a day,
+  against 5.74 Msun with =bc0=. =bc1= and =bc2= give the same full runs.
+
+| Quantity at 86 400 s                                            |     bc0 |       bc1 |       bc2 |
+|-----------------------------------------------------------------+---------+-----------+-----------|
+| M_{acc} [Msun]                                                     |   5.741 |     0.006 |     0.006 |
+| Mass inside the boundary [Msun]                                 |   7.141 |     1.406 |     1.406 |
+| Remnant: inside + gas with v < v_{esc} [Msun]                      |   7.229 |     4.458 |     4.458 |
+| Gas with v > 0 at 4e4 s [Msun]                                  |    4.99 |      9.18 |      9.08 |
+| Kinetic energy of the gas above m = 7.14 Msun, 4e4 s [1e50 erg] |    5.81 |      6.34 |      6.34 |
+| J_{IB} [g cm s^{-1}]                                                  |  7.5e41 |   1.01e44 |   1.01e44 |
+| E_{res} / E_{bomb}                                                    |  -2.6 % |   +1.46 % |   +1.46 % |
+| \Delta{}P/P, boundary moved to 172.5 r_{0} at 300 s                       |   -0.27 |      +1.1 |    +0.046 |
+| \Delta{}P/P, boundary moved to 5.9 r_{0} at 8 s                           |   -0.46 |     -0.82 |     -0.82 |
+| Steps                                                           | 257 000 | 1 796 000 | 1 744 000 |
+| Wall time [s]                                                   |    4288 |    10 036 |    10 546 |
+
+#+caption: =bc0=: BH estimate (solid: mass inside the boundary plus gas with v < v_{esc}) and mass inside the boundary (dashed). The bc1 and bc2 curves are no longer plotted.
+#+attr_org: :width 600
+#+attr_latex: :width 0.6\textwidth
+[[./figures_ib/central_mass.png]]
+
+- With =bc1= and =bc2= the remnant estimate is 2.77 Msun smaller (4.46 against 7.23 Msun) and
+  the gas that =bc0= swallows stays on the grid. At 4e4 s the shells below 3.0 Msun are nearly
+  at rest (abs(v) < 3.1e5 cm s^{-1}) and those above 4.5 Msun flow outward, from 3e7 cm s^{-1}
+  at 4.5 Msun to 1.5e8 cm s^{-1} at 7.14 Msun.
+- The shells just above the =bc0= turnaround (7.14 to 7.4 Msun) move 3.8 times faster
+  (1.59e8 against 0.42e8 cm s^{-1}). The difference falls to 0.3 % at 12 Msun.
+- The kinetic energy of the gas above 7.14 Msun is 9 % larger (+5.3e49 erg, 3.4 % of E_{bomb}).
+  Most of it is in 7.14 to 10 Msun: 1.39e50 against 0.94e50 erg.
+- Moved to 172.5 r_{0} at 300 s, =bc1= raises the pressure by 110 % (a push), =bc2= by 4.6 % and
+  =bc0= lowers it by 27 % (suction). Moved to 5.9 r_{0} at 8 s, all three change it by 46 to 82 %.
+
+* Recommendations
+
+1. *Keep the current boundary* (=bc0=) for infall (done: bc1 and bc2 are removed), with =ib_wall_tend = -1= and
+   =ib_dt_eta = 3.0d-3=. After 9.6 s it applies no force, and the outer flow does not feel it once the
+   infall is supersonic (from 17.5 s). The alternatives push: J_{IB} is 135 times larger and the
+   remnant is 2.8 Msun lighter.
+2. *Reword the claim in =Readme.org=*: "After the wall phase (to 9.6 s) the boundary applies no
+   force. In subsonic infall (9.6 to 17.5 s) it removes support and the outer flow is pulled in.
+   From 17.5 s the outer flow does not feel the boundary."
+3. *Treat =ib_wall_tend= as a physics parameter.* The wall during the bomb sets the remnant
+   mass: 9.37 Msun without a wall (1.27e51 erg deposited), 7.23 Msun with the wall until
+   =bomb_tend= (1.59e51 erg). With a wall until 1 s a 3000 s scratch run swallowed nothing
+   (M_{acc} = 0.003 Msun); an earlier analysis of it gave a remnant of 4.1 Msun (output deleted).
+4. *Budget the cost.* The limiter roughly doubles the length of a grid (estimate). Measure one
+   7-day run before launching the grid.
+5. *Before quoting remnant masses*, vary =mass_excised= and the resolution of the innermost zones.
+   Only a few zones are involved in the subsonic phase.
+6. *Open items*, by value:
+   - Find the source of the +1 % residual: +0.2 % at the bomb, +0.8 % more between 0.05 and 10 s,
+     flat afterwards. It does not depend on the timestep. Next checks: the zone count (rerun the
+     24 s case on a coarser and a finer grid) and the artificial viscosity, and a comparison of
+     E_{grid} with the discrete energy that the scheme itself conserves. The wall phase to 9.6 s
+     comes from the rule v_{b} = 0 for v_{b+1} >= 0, not from =ib_wall_tend= (which forces the
+     wall only until =bomb_tend=), so a parameter cannot shorten it.
+   - The drift from +1.05 % to -2.6 % during accretion: an earlier per-step check pointed to the
+     steps just before each excision. A better booking there may remove it.
+   - The velocity at =super_f104= (1.7 times the noise): repeat with a boundary just below the
+     sonic point at another time, to see whether it is a real response.
+
+* Limits of this test
+
+- One progenitor, one energy, one grid.
+- Test 2 moves the boundary at two times only (8 s and 300 s). The infall between 17.5 s and
+  300 s, and the thin-buffer phase after 10^{4} s, are not tested. At 8 s the gas at the new
+  boundary is at rest. That run tests a wall moved outward just before infall starts, not a
+  boundary in steady subsonic infall. It cannot separate the effect of removing the gas from the
+  effect of the infall that follows.
+- Photons stay trapped (-v \tau/c >= 5.2e4 at face b+1 after 20 s). Late diffusion is not tested.
+- The matched-timestep pairs use \eta = 0, for which the energy budget does not close (E_{res}
+  = -49 % of E_{bomb} at 888 s in =super_f30=, -97 % in =ref=). They test the outer flow only. At 3000 s
+  the limiter changes E_{grid} by 1 % and M_{acc} by at most 0.8 %.
+- The limiter comparison table uses one scratch run at 3000 s that is not in the suite
+  (=ib_wall_tend = 0.01d0=, \eta = 0). Its \eta = 3e-3 partner is =E7.0_full=. The scratch
+  output files were deleted; only =conservation.dat= and the log remain.
+- The drift of E_{res} is attributed to the steps before each excision by a step-by-step check
+  in an earlier run, not by these runs.
+- Remnant masses are for 86 400 s. Later fallback is not included.
+- The remnant mass counts the mass inside the boundary and the gas with v < v_{esc} = sqrt(2 G m / r).
+  For =bc0= the energy criterion (kinetic + internal + gravitational energy > 0) gives 4.92 Msun
+  unbound, so a remnant of 7.20 Msun: 0.4 % from the estimate.
+- The timing estimate for a 7-day run is an extrapolation of the 1-day run, not a measurement.
+
+* Reproduce
+
+From the =SNEC= root, with the current =snec= copied to =tests/infall/runs_ib/snec_ib=:
+#+begin_src bash
+  export SNEC_DIR=$PWD/ OMP_NUM_THREADS=1
+  # production suite: wall + limiter (cost, budget, full runs)
+  INFALL_RUNS=$PWD/tests/infall/runs_ib NPROC=29 \
+  INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=3.0d-3" \
+    python3 tests/infall/run_tests.py tests/infall/runs_ib/snec_ib
+  # matched-timestep pairs: no limiter
+  INFALL_RUNS=$PWD/tests/infall/runs_ib_nolim NPROC=10 \
+  INFALL_ONLY='^E7.0(early)?_(ref|noise|super|sub)' \
+  INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=0.0d0" \
+    python3 tests/infall/run_tests.py tests/infall/runs_ib/snec_ib
+  # figures: pairs from runs_ib_nolim, full and ghost runs linked from runs_ib
+  for n in E7.0_ghost_ref E7.0_ghost_bad E7.0_full; do
+    ln -sfn ../runs_ib/$n tests/infall/runs_ib_nolim/$n; done
+  INFALL_RUNS=$PWD/tests/infall/runs_ib_nolim INFALL_FIGS=$PWD/tests/infall/figures_ib \
+    python3 tests/infall/plot_report.py
+  INFALL_RUNS=$PWD/tests/infall/runs_ib python3 tests/infall/mach_sonic.py \
+    tests/infall/runs_ib/E7.0_full/out/output.h5 --out tests/infall/figures_ib --tag E7.0_full
+#+end_src
+Figures use =scripts/matplotlibrc= with CMU Serif.
+
+* References
+
+- <<PoinsotLele1992>> Poinsot, T. J. and Lele, S. K. 1992, J. Comput. Phys. 101, 104,
+  doi:10.1016/0021-9991(92)90046-2. Boundary conditions for compressible flow from the number of
+  characteristics that enter the domain.
+- <<LeVeque2002>> LeVeque, R. J. 2002, /Finite Volume Methods for Hyperbolic Problems/,
+  Cambridge University Press, doi:10.1017/CBO9780511791253. Boundary conditions and
+  characteristics.
+- Morozova, V., Piro, A. L., Renzo, M., et al. 2015, ApJ, arXiv:1505.06746 (SNEC, thermal bomb).
+
+I confirmed that the three references exist (DOI and arXiv pages). I did not re-read the first two
+for this report. The statement that a supersonic outflow boundary needs no condition is the
+standard result they discuss.

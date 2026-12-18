@@ -149,6 +149,44 @@ module blmod
   ! do not check CFL below this
   integer :: iBC = 1
   real*8 :: rBC_initial
+
+  !------------- inner-boundary (IB) bookkeeping, see conservation.F90 ---------
+  ! Cumulative quantities that left the active grid through the IB. Excised
+  ! zones are booked with the state they had in the last committed step (the
+  ! state that entered E_grid there), so removal itself does not show up in
+  ! the energy residual. Kinetic/gravitational parts and momentum are booked
+  ! on faces (see e_grid below): faces iold..inew-1 and the lower half-zone
+  ! of face inew leave the grid.
+  real*8 :: ib_mass_acc  = 0.0d0  ! [g]     accreted mass
+  real*8 :: ib_eint_acc  = 0.0d0  ! [erg]   internal energy of accreted gas
+  real*8 :: ib_ekin_acc  = 0.0d0  ! [erg]   kinetic energy of accreted gas
+  real*8 :: ib_egrav_acc = 0.0d0  ! [erg]   grav. energy of accreted gas
+  real*8 :: ib_mom_acc   = 0.0d0  ! [g cm/s] radial momentum of accreted gas
+  ! Work and impulse of the force the boundary rule applies to face iBC on top
+  ! of gravity, pressure and viscosity of the active grid (F_ext = 0 for a
+  ! free fall into vacuum; v = 0 for the wall, so W = 0 there but J /= 0)
+  real*8 :: ib_work      = 0.0d0  ! [erg]   energy put INTO the grid by the IB
+  real*8 :: ib_impulse   = 0.0d0  ! [g cm/s] outward impulse given by the IB
+  ! other sources/sinks needed to close the energy budget of the active grid
+  real*8 :: e_bomb_in    = 0.0d0  ! [erg]   thermal bomb deposition
+  real*8 :: e_Ni_in      = 0.0d0  ! [erg]   Ni heating deposition
+  real*8 :: e_rad_out    = 0.0d0  ! [erg]   radiation lost through the surface
+  ! budget of the active grid (set in conservation_compute_energies). Kinetic
+  ! and gravitational energies are FACE-centred, consistent with the momentum
+  ! equation (face i carries delta_cmass(i-1), face iBC carries
+  ! delta_mass(iBC)/2): the zone-centred egrav of the legacy columns does not
+  ! see the descent of face iBC when the boundary zone is stretched, and drifts
+  ! by more than the bomb energy in bc0 fallback runs.
+  real*8 :: e_grid0      = 0.0d0  ! [erg]   e_grid at t = 0
+  real*8 :: e_grid       = 0.0d0  ! [erg]   egrav_f + eint + ekin_f
+  real*8 :: e_resid      = 0.0d0  ! [erg]   e_grid + E_acc + e_rad_out
+                                  !         - e_bomb_in - e_Ni_in - ib_work
+                                  !         - e_grid0
+  ! per-step increments: reset at the start of hydro/hydro_rad, so a scratched
+  ! step is discarded, and added to the totals by ib_step_commit in blstep
+  real*8 :: ibs_mass, ibs_eint, ibs_ekin, ibs_egrav, ibs_mom
+  real*8 :: ibs_work, ibs_impulse
+  real*8 :: ibs_lum_old           ! surface luminosity at the start of the step
 end module blmod
 
 !############################# PARAMETERS MODULE ##############################
@@ -237,6 +275,15 @@ module parameters
   !---------------------- Inner boundary condition ----------------
 
   character(len=256) :: innerBC = " "  ! default to empty string
+  ! inflow BC only: rigid wall (v(iBC) = 0, no excision) for time <= this.
+  ! 0 (default): inflow rule from t = 0, so gas heated by the bomb can expand
+  ! inwards through the boundary and its energy is accreted ("swallowed").
+  ! < 0: set to bomb_tend in input_parser (Thermal_Bomb only), i.e. the full
+  ! bomb energy is deposited and heated gas may fall in after the bomb.
+  real*8 :: ib_wall_tend = 0.0d0
+  ! inflow BC only: while face iBC falls, dt <= ib_dt_eta*max(|v|,c_s)/|a| at
+  ! that face (timestep.F90). 0 (default): off.
+  real*8 :: ib_dt_eta = 0.0d0
 
 end module parameters
 

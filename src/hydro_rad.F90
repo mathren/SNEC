@@ -3,11 +3,13 @@ subroutine hydro_rad
   use blmod
   use parameters
   use physical_constants
+  use bc_test
   implicit none
 
   integer :: i,j,k,n
   integer :: keytemp,keyerr
   integer :: iBC_new
+  real*8 :: rBC
   real*8 :: dtv
 
   ! Variables for inversion of Jacobian
@@ -36,6 +38,9 @@ subroutine hydro_rad
   dtv = 0.5d0 * (dtime + dtime_p)
 
   location_max = iBC
+
+  ! inner-boundary bookkeeping: discard increments of a scratched attempt
+  call ib_step_reset
 
   ! copy over data into _p arrays
   rho_p(:) = rho(:)
@@ -69,21 +74,26 @@ subroutine hydro_rad
           - dtv * 4.0d0*pi * (cr(i)**2 * Q(i) - cr(i-1)**2 * Q(i-1))/delta_cmass(i-1)
   end do
 
-  ! inflow-only (no backreaction) inner boundary
+  ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
+  ! face iBC follows the momentum equation with no pressure and no artificial
+  ! viscosity below it (vacuum); otherwise it is a wall
   if (innerBC == "inflow") then
-     ! vel(iBC) = min(0.0d0, vel(iBC+1)) ! old draft
      if (vel(iBC+1)<0) then
-        ! cell above infalling, let inner boundary fall in
+        ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
         vel(iBC) = vel_p(iBC) &
              ! gravity
              - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch   &
              ! pressure
-             - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5* delta_cmass(iBC))   &
+             - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5d0*delta_mass(iBC))   &
              ! artificial viscosity
-             - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC))/ (0.5* delta_cmass(iBC))
+             - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC))/ (0.5d0*delta_mass(iBC))
      else
         vel(iBC)=0.0d0
      end if
+     ! optional early rigid wall (e.g. during the bomb): nothing is excised
+     if (time < ib_wall_tend) vel(iBC) = 0.0d0
+     ! work/impulse of the boundary on face iBC (uses r, p, Q before the update)
+     call ib_account_face(iBC, dtv)
   else
      vel(iBC) = 0.0d0
   end if
@@ -109,8 +119,10 @@ subroutine hydro_rad
   ! divergence, so it does spurious pdV work on the innermost zone.
   if (innerBC == "inflow") then
      iBC_new = iBC
+     rBC = rBC_initial
+     if (bct_active(time)) rBC = rbc_factor*rBC_initial ! tests/infall
      do i=iBC, imax-1
-        if (r(i) < rBC_initial) iBC_new = i+1
+        if (r(i) < rBC) iBC_new = i+1
      end do
 
      if (iBC_new.ge.imax-1) then
@@ -118,9 +130,10 @@ subroutine hydro_rad
         stop
      end if
 
+     ! book the excised zones as accreted (state of the last accepted step)
+     if (iBC_new > iBC) call ib_account_excision(iBC, iBC_new)
+
      iBC = iBC_new
-     ! re-clamp the boundary velocity after the index moved
-     vel(iBC) = min(0.0d0, vel(iBC+1))
 
      if (iBC>1) then
         ! flatten everything inside the inner boundary to prevent pressure,
@@ -171,6 +184,7 @@ subroutine hydro_rad
      eps(1:iBC-1)  = eps(iBC)
      p(1:iBC-1)    = p(iBC)
      temp(1:iBC-1) = temp(iBC)
+     if (bct_active(time)) rho(1:iBC-1) = ghost_rho*rho(iBC) ! tests/infall
   end if
 
   ! update the artificial viscosity
@@ -214,6 +228,7 @@ subroutine hydro_rad
         temp_temp(1:iBC-1) = temp_temp(iBC)
         p_temp(1:iBC-1)    = p_temp(iBC)
         eps_temp(1:iBC-1)  = eps_temp(iBC)
+        if (bct_active(time)) temp_temp(1:iBC-1) = ghost_temp*temp_temp(iBC) ! tests/infall
      end if
 
      keytemp = 1

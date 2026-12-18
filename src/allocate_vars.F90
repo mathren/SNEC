@@ -131,6 +131,22 @@ subroutine initialize_vars
 
     Ni_deposit_function(:) = 0.0d0
     Ni_heating(:) = 0.0d0
+    ! Ni_energy_rate is only assigned in nickel_heating when Ni_switch /= 0,
+    ! but analysis.F90 uses it every step
+    Ni_energy_rate = 0.0d0
+    Ni_total_luminosity = 0.0d0
+
+    ! scalars written by output_all(2) at t=0, before analysis has run
+    T_eff = 0.0d0
+    lum_observed = 0.0d0
+    lum_photo = 0.0d0
+    mass_photo = 0.0d0
+    vel_photo = 0.0d0
+    rad_photo = 0.0d0
+    mass_lumshell = 0.0d0
+    index_photo = 0
+    index_lumshell = 0
+    opacity_corrupted = 0
 
     xxc(:)     = 0.0d0
     xxo(:)     = 0.0d0
