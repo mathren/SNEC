@@ -127,6 +127,9 @@ module blmod
   real*8, allocatable :: Ni_heating(:)
   real*8 :: Ni_total_luminosity
   real*8 :: time_Ni
+  ! inner boundary index at the last call of nickel_heating: the heating is
+  ! recomputed when it changes, so swallowed Ni stops heating at once
+  integer :: iBC_Ni = 0
   real*8 :: Ni_energy_rate
 
   !quantities used for the calculations of the opacity (see opacity.F90)

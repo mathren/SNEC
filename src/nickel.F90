@@ -2,7 +2,7 @@ subroutine nickel_heating
 
   use blmod, only: ye, comp, Ni_heating, Ni_total_luminosity, Ni_number, &
                    r, rho, time, Ni_deposit_function, Ni_energy_rate, delta_mass, &
-                   iBC
+                   iBC, iBC_Ni
   use parameters
   use physical_constants
   implicit none
@@ -46,6 +46,12 @@ subroutine nickel_heating
 
      !*** solve for the local heating due to the radioactive decay of Ni ****
 
+     ! only the active zones iBC..imax hold, emit and absorb Ni gamma-rays:
+     ! the gas swallowed by the inflow inner boundary does not heat anymore
+     iBC_Ni = iBC
+     Ni_heating(:) = 0.0d0
+     Ni_deposit_function(:) = 0.0d0
+
      i_Ni = 0
      do i=imax, iBC, -1
         if(comp(i,Ni_number).gt.nimin) then
@@ -56,7 +62,13 @@ subroutine nickel_heating
      enddo
 
      ! find the limits of integration with respect to the polar angle
-     if(i_Ni.eq.0) then
+     if(i_Ni.eq.0 .and. iBC.gt.1) then
+        ! all the Ni has been swallowed by the inner boundary: no heating
+        Ni_energy_rate = &
+             3.24d10*exp(-time*overtau_Ni) + 7.29d9*exp(-time*overtau_Co)
+        Ni_total_luminosity = 0.0d0
+        return
+     else if(i_Ni.eq.0) then
         write(*,*) 'mass fraction of Ni is lower than NIMIN in every grid point'
         write(*,*) 'try reducing NIMIN'
         stop

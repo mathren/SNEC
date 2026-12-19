@@ -142,9 +142,12 @@ subroutine hydro
 
 !----------- update the temperature, pressure and internal energy -------------
 
-  !calculate heating term due to Ni
+  !calculate heating term due to Ni; recompute it also when the inner
+  !boundary moved, so that swallowed Ni stops contributing at once
   if(time.ge.time_Ni) then
       time_Ni = time_Ni + Ni_period
+      call nickel_heating
+  else if(Ni_switch.ne.0 .and. iBC.ne.iBC_Ni) then
       call nickel_heating
   endif
 

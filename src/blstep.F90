@@ -1,7 +1,7 @@
 subroutine blstep
 
   use blmod, only: rho, temp, ye, abar, eps, p, cs2, vel, r, cr, scratch_step, &
-                    time, dtime, dtime_p, shockpos_stop, nt, iBC, time_Ni
+                    time, dtime, dtime_p, shockpos_stop, nt, iBC, time_Ni, iBC_Ni
   use parameters
   use physical_constants
   implicit none
@@ -10,7 +10,7 @@ subroutine blstep
   real*8 :: p_save(imax),ye_save(imax),cs2_save(imax), abar_save(imax)
   real*8 :: r_save(imax), cr_save(imax)
   real*8 :: eps_save(imax)
-  integer :: iBC_save
+  integer :: iBC_save, iBC_Ni_save
   real*8 :: time_Ni_save
   integer :: iterations
 
@@ -31,6 +31,7 @@ subroutine blstep
   ! everything else, otherwise a scratched step permanently excises zones
   iBC_save     = iBC
   time_Ni_save = time_Ni
+  iBC_Ni_save  = iBC_Ni
 
   iterations = 0
 
@@ -64,6 +65,7 @@ subroutine blstep
         cr = cr_save
         iBC = iBC_save
         time_Ni = time_Ni_save
+        iBC_Ni = iBC_Ni_save
         scratch_step = .false.
      endif
 

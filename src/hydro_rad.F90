@@ -74,10 +74,10 @@ subroutine hydro_rad
           - dtv * 4.0d0*pi * (cr(i)**2 * Q(i) - cr(i-1)**2 * Q(i-1))/delta_cmass(i-1)
   end do
 
-  ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
-  ! face iBC follows the momentum equation with no pressure and no artificial
-  ! viscosity below it (vacuum); otherwise it is a wall
   if (innerBC == "inflow") then
+     ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
+     ! face iBC follows the momentum equation with no pressure and no artificial
+     ! viscosity below it (vacuum); otherwise vel(iBC)=0 like in a normal SNEC run
      if (vel(iBC+1)<0) then
         ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
         vel(iBC) = vel_p(iBC) &
@@ -192,9 +192,12 @@ subroutine hydro_rad
 
   !----------- update the temperature, pressure and internal energy -------------
 
-  !calculate heating term due to Ni
+  !calculate heating term due to Ni; recompute it also when the inner
+  !boundary moved, so that swallowed Ni stops contributing at once
   if(time.ge.time_Ni) then
      time_Ni = time_Ni + Ni_period
+     call nickel_heating
+  else if(Ni_switch.ne.0 .and. iBC.ne.iBC_Ni) then
      call nickel_heating
   end if
 
