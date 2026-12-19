@@ -9,6 +9,7 @@ subroutine input_parser
 
   character(len=128) :: cpstring
   character(len=500) :: rmstring
+  character(len=200) :: line_ib_rule
   logical :: opt
   logical :: outdirthere
 
@@ -96,6 +97,14 @@ subroutine input_parser
   ! optional: timestep limit for the falling inner-boundary face (0 = off)
   call get_optional_double_parameter('ib_dt_eta',ib_dt_eta)
   if (ib_dt_eta > 0.0d0) write(6,*) "inner-boundary timestep limit, eta =", ib_dt_eta
+  ! optional: rule for the falling inner-boundary face, "vacuum" (default) or "diode"
+  call get_string_parameter('ib_rule',line_ib_rule,.true.)
+  if (trim(line_ib_rule) /= "NOTTHERE") ib_rule = trim(line_ib_rule)
+  if (ib_rule /= "vacuum" .and. ib_rule /= "diode") then
+     write(6,*) "ib_rule must be vacuum or diode, got: ", trim(ib_rule)
+     stop
+  end if
+  if (innerBC == "inflow") write(6,*) "inner-boundary rule for infall: ", trim(ib_rule)
 
 !********************** WHEN TO DO THINGS *************************************
 

@@ -78,7 +78,10 @@ subroutine hydro_rad
   ! face iBC follows the momentum equation with no pressure and no artificial
   ! viscosity below it (vacuum); otherwise it is a wall
   if (innerBC == "inflow") then
-     if (vel(iBC+1)<0) then
+     if (vel(iBC+1)<0 .and. ib_rule == "diode") then
+        ! diode: the face moves with the gas above it, no vacuum pull
+        vel(iBC) = vel(iBC+1)
+     else if (vel(iBC+1)<0) then
         ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
         vel(iBC) = vel_p(iBC) &
              ! gravity
