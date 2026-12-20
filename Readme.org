@@ -109,6 +109,15 @@ is at =rBC_initial=, the inner radius of the input profile.
   falling face, and its explicit update otherwise dominates the energy error.
   Negative values stop the run.
 
+* Timestep
+
+The CFL factor =dtfac= (optional parameter, default =0.95d0=, the
+hard-coded value of the original =SNEC=) sets
+$\Delta t$ = =dtfac= $\min_i \Delta r_i/(\vert v_i\vert + c_{s,i})$, then limited to
+$1.025\,\Delta t_{\rm previous}$, =dtmax= and the inner boundary limiter
+(=ib_dt_eta=). Values outside $(0, 1]$ stop the run. Halve it (and use a
+grid file with twice the zones) for resolution tests.
+
 * Flowchart
 
 =snec= \rightarrow =timestep= \rightarrow =blstep= \rightarrow =hydro= or =hydro_rad= (where the calculation happens)

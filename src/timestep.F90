@@ -13,7 +13,6 @@ subroutine timestep
 
   real*8 :: sound
   real*8 :: dttrans
-  real*8, parameter :: dtfac = 0.95d0
 
 !------------------------------------------------------------------------------
 

@@ -106,6 +106,11 @@ subroutine input_parser
   call get_integer_parameter('ntinfo',ntinfo,opt)
   call get_double_parameter('dtmin',dtmin,opt)
   call get_double_parameter('dtmax',dtmax,opt)
+  call get_optional_double_parameter('dtfac',dtfac)
+  if (dtfac <= 0.0d0 .or. dtfac > 1.0d0) then
+     write(6,*) "dtfac must be in (0, 1], got: ", dtfac
+     stop
+  end if
   call get_double_parameter('max_t_dense_out',max_t_dense_out, opt)
 !********************************** TEST **************************************
 
