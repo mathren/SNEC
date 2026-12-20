@@ -2,6 +2,7 @@ import os
 import numpy as np
 import re
 import sys
+import h5py
 
 def SNEC_output_parser(outfile, cache=True):
     """
@@ -66,44 +67,54 @@ def SNEC_output_parser(outfile, cache=True):
 # For hdf5 output below
 
 
-def read_snec_hdf5(filename):
+def read_snec_hdf5(filename, keys=None):
     """
     Parse a SNEC HDF5 output file into a flat dictionary.
     Parameters
     ----------
     filename : str
         Path to output.h5
+    keys : iterable of str, optional
+        Read only these datasets (e.g. ['fields/vel', 'scalars/time']);
+        default None reads everything.
 
     Returns
     -------
     dict
         Keys are field/scalar names (e.g. 'fields/rho', 'scalars/lum_observed').
         Values are numpy arrays:
-          - 1-D arrays of length imax for fields (modeflag=1 snapshots)
-          - 1-D arrays of length n_timesteps for scalars (modeflag=2 time series)
-        The root 'time' scalar (last written simulation time) is included as 'time'.
+          - fields/*: shape (imax, n_out), one column per output (dtout)
+          - scalars/*: shape (n_out_scalar,), one value per scalar output
+            (dtout_scalar); scalars/time holds the matching times [s]
+        See Readme.org for the list of datasets.
     """
     data = {}
 
     with h5py.File(filename, "r") as f:
-        _recurse(f, "", data)
+        _recurse(f, "", data, None if keys is None else set(keys))
 
     return data
 
 
-def _recurse(node, prefix, data):
-    """Walk the HDF5 tree and collect all datasets into data."""
+# same name as in the LMXRB project scripts
+read_SNEC_hdf5 = read_snec_hdf5
+
+
+def _recurse(node, prefix, data, keys=None):
+    """Walk the HDF5 tree and collect all datasets (or only `keys`) into data."""
     for key in node.keys():
         item = node[key]
         path = f"{prefix}/{key}".lstrip("/")
         if isinstance(item, h5py.Dataset):
+            if keys is not None and path not in keys:
+                continue
             arr = item[()]
             # squeeze length-1 dims (e.g. the root 'time' scalar stored as shape (1,))
             if arr.shape == (1,):
                 arr = arr[0]
             data[path] = arr
         elif isinstance(item, h5py.Group):
-            _recurse(item, path, data)
+            _recurse(item, path, data, keys)
 
 
 

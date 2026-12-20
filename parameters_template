@@ -91,6 +91,8 @@ dtmax			= 1.0d2
 sedov			= 0
 
 #___________Inner boundary_________
-# Options: "inflow" or empty string
+# Options: "wall" (default, v=0 at a fixed inner boundary, as SNEC 1.0),
+# "vacuum" (inflow: the falling boundary face sees vacuum below),
+# "diode" (inflow: v(iBC) = min(0, v(iBC+1))). See Readme.org.
 
-innerBC                = "inflow"
+innerBC                = "vacuum"

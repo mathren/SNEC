@@ -88,4 +88,5 @@ sedov 		    = 0
 
 #___________INNER BOUNDARY________
 
-innerBC = " "
+# "wall" (default), "vacuum" or "diode", see Readme.org
+innerBC = "wall"

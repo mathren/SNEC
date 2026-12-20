@@ -81,6 +81,29 @@ subroutine input_parser
 !********************** Inner boundary ****************************************
 
   call get_string_parameter('innerBC',innerBC,opt)
+  ! legacy values: " " -> "wall"; "inflow" -> "vacuum", or "diode" if the old
+  ! parameter ib_rule = "diode"
+  call get_string_parameter('ib_rule',line_ib_rule,.true.)
+  if (len_trim(innerBC) == 0) innerBC = "wall"
+  if (innerBC == "inflow") then
+     if (trim(line_ib_rule) == "diode") then
+        innerBC = "diode"
+     else if (trim(line_ib_rule) == "vacuum" .or. trim(line_ib_rule) == "NOTTHERE") then
+        innerBC = "vacuum"
+     else
+        write(6,*) "ib_rule must be vacuum or diode, got: ", trim(line_ib_rule)
+        stop
+     end if
+     write(6,*) "innerBC = inflow is deprecated; same as innerBC = ", trim(innerBC)
+  else if (trim(line_ib_rule) /= "NOTTHERE") then
+     write(6,*) "ib_rule is deprecated: set innerBC = vacuum or diode instead"
+     stop
+  end if
+  if (innerBC /= "wall" .and. innerBC /= "vacuum" .and. innerBC /= "diode") then
+     write(6,*) "innerBC must be wall, vacuum or diode, got: ", trim(innerBC)
+     stop
+  end if
+  ib_inflow = (innerBC /= "wall")
   ! optional: keep the inner boundary a rigid wall (v(iBC) = 0, no excision)
   ! until this time [s]; default 0 = inflow rule from t = 0
   call get_optional_double_parameter('ib_wall_tend',ib_wall_tend)
@@ -97,14 +120,6 @@ subroutine input_parser
   ! optional: timestep limit for the falling inner-boundary face (0 = off)
   call get_optional_double_parameter('ib_dt_eta',ib_dt_eta)
   if (ib_dt_eta > 0.0d0) write(6,*) "inner-boundary timestep limit, eta =", ib_dt_eta
-  ! optional: rule for the falling inner-boundary face, "vacuum" (default) or "diode"
-  call get_string_parameter('ib_rule',line_ib_rule,.true.)
-  if (trim(line_ib_rule) /= "NOTTHERE") ib_rule = trim(line_ib_rule)
-  if (ib_rule /= "vacuum" .and. ib_rule /= "diode") then
-     write(6,*) "ib_rule must be vacuum or diode, got: ", trim(ib_rule)
-     stop
-  end if
-  if (innerBC == "inflow") write(6,*) "inner-boundary rule for infall: ", trim(ib_rule)
 
 !********************** WHEN TO DO THINGS *************************************
 

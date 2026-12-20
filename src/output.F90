@@ -89,7 +89,7 @@ subroutine output_all(modeflag)
     call hdf5_append_int(file_id, "scalars/opacity_corrupted", opacity_corrupted)
     call hdf5_append_int(file_id, "scalars/index_lumshell", index_lumshell)
 
-    if (innerBC == "inflow") then
+    if (ib_inflow) then
       call hdf5_append_int(file_id, "scalars/inner_boundary", iBC)
       ! cumulative inner-boundary fluxes (see blmod.F90, conservation.F90)
       call hdf5_append_scalar(file_id, "scalars/ib_mass_acc",  ib_mass_acc)

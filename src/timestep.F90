@@ -49,7 +49,7 @@ subroutine timestep
   ! error of the run (conservation.dat residual). Limit the fractional change
   ! of its velocity per step: dt <= ib_dt_eta * max(|v_b|, c_s) / |a_b|.
   ! (diode: face iBC moves with face iBC+1, already limited by the CFL above)
-  if (innerBC == "inflow" .and. ib_rule == "vacuum" .and. ib_dt_eta > 0.0d0 .and. &
+  if (innerBC == "vacuum" .and. ib_dt_eta > 0.0d0 .and. &
        time >= ib_wall_tend .and. vel(iBC+1) < 0.0d0) then
      a_b = abs( ggrav*mass(iBC)/r(iBC)**2 * gravity_switch &
           + 4.0d0*pi*r(iBC)**2 * p(iBC) / (0.5d0*delta_mass(iBC)) &

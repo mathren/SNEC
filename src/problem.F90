@@ -26,11 +26,10 @@ subroutine problem
 
   !****************************** Inner boundary condition *************************************
 
-  if (innerBC == "inflow") then
-     write(*,*) "Using inflow inner boundary condition!"
-     ! iBC = 2
+  if (ib_inflow) then
+     write(*,*) "Using inflow inner boundary condition! innerBC = ", trim(innerBC)
   else
-     write(*,*) "Default inner boundary condition!"
+     write(*,*) "Default inner boundary condition! innerBC = ", trim(innerBC)
   endif
 
 

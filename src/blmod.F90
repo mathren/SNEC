@@ -277,7 +277,22 @@ module parameters
 
   !---------------------- Inner boundary condition ----------------
 
-  character(len=256) :: innerBC = " "  ! default to empty string
+  ! inner boundary condition, parameter innerBC:
+  ! "wall" (default; SNEC 1.0, Morozova+15): v(iBC) = 0, iBC never moves
+  ! "vacuum": inflow BC. If the gas above falls in (vel(iBC+1) < 0), face iBC
+  !   follows the momentum equation with gravity and the pressure and
+  !   viscosity of zone iBC, vacuum below (it pulls the gas in); else a wall
+  ! "diode": inflow BC. vel(iBC) = min(0, vel(iBC+1)): the face moves with the
+  !   gas above it, no vacuum pull, no ib_dt_eta limiter. Named after the
+  !   Flash-X DIODE (zero-gradient guard cells, inflow clipped to 0), but it
+  !   is not its Lagrangian equivalent: the pressure of zone iBC is not
+  !   balanced from below, so the gas above can settle on zone iBC
+  ! inflow BCs ("vacuum", "diode"): a zone is excised as a whole once its
+  ! inner face crosses rBC_initial (iBC moves up)
+  ! legacy values (input_parser.F90): " " -> "wall"; "inflow" -> "vacuum", or
+  ! "diode" with the old parameter ib_rule = "diode"
+  character(len=256) :: innerBC = "wall"
+  logical :: ib_inflow = .false.  ! innerBC is "vacuum" or "diode"
   ! inflow BC only: rigid wall (v(iBC) = 0, no excision) for time <= this.
   ! 0 (default): inflow rule from t = 0, so gas heated by the bomb can expand
   ! inwards through the boundary and its energy is accreted ("swallowed").
@@ -287,14 +302,6 @@ module parameters
   ! inflow BC only: while face iBC falls, dt <= ib_dt_eta*max(|v|,c_s)/|a| at
   ! that face (timestep.F90). 0 (default): off.
   real*8 :: ib_dt_eta = 0.0d0
-  ! inflow BC only: rule for the falling face iBC (vel(iBC+1) < 0)
-  ! "vacuum" (default): momentum equation of face iBC with gravity and the
-  !   pressure and viscosity of zone iBC, vacuum below (pulls the gas in)
-  ! "diode": Lagrangian analogue of the Flash/Flash-X DIODE boundary
-  !   (outflow with zero-gradient guard cells, normal velocity clipped so that
-  !   nothing flows back in): vel(iBC) = min(0, vel(iBC+1)); the guard zones
-  !   already copy rho, eps, p, T of zone iBC, so the boundary exerts no pull
-  character(len=16) :: ib_rule = "vacuum"
 
 end module parameters
 

@@ -74,11 +74,11 @@ subroutine hydro_rad
           - dtv * 4.0d0*pi * (cr(i)**2 * Q(i) - cr(i-1)**2 * Q(i-1))/delta_cmass(i-1)
   end do
 
-  if (innerBC == "inflow") then
+  if (ib_inflow) then
      ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
      ! face iBC follows the momentum equation with no pressure and no artificial
      ! viscosity below it (vacuum); otherwise vel(iBC)=0 like in a normal SNEC run
-     if (vel(iBC+1)<0 .and. ib_rule == "diode") then
+     if (vel(iBC+1)<0 .and. innerBC == "diode") then
         ! diode: the face moves with the gas above it, no vacuum pull
         vel(iBC) = vel(iBC+1)
      else if (vel(iBC+1)<0) then
@@ -120,7 +120,7 @@ subroutine hydro_rad
   ! this branch became much slower than its parent. It is also unphysical:
   ! the clamp compresses the zone without any corresponding velocity
   ! divergence, so it does spurious pdV work on the innermost zone.
-  if (innerBC == "inflow") then
+  if (ib_inflow) then
      iBC_new = iBC
      rBC = rBC_initial
      if (bct_active(time)) rBC = rbc_factor*rBC_initial ! tests/infall

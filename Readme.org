@@ -3,9 +3,10 @@
 
 Based on =SNEC= version =1.01= available at [[https://sntheory.org/SNEC.html]].
 
-This version allows inflow without gradients at the inner boundary to
-allow the central compact object to grow in mass without applying any
-radiative or mechanical feedback on outflows (if present).
+This version allows inflow through the inner boundary, so that the
+central compact object can grow in mass (fallback), without radiative
+feedback on the outflows. The inner boundary condition is set with the
+parameter =innerBC= (see [[*Inner boundary condition][Inner boundary condition]]).
 
 * How to install
 
@@ -66,74 +67,133 @@ If this is /not/ defined, then the original behavior will happen, if it
 is defined, it will be pre-pended to the path of the EOS tables
 allowing to run the executable =snec= from anywhere.
 
+* Inner boundary condition
+
+Parameter =innerBC= in the =parameters= file. Face =iBC= is the inner
+face of the first active zone =iBC=; at $t=0$, =iBC= $=1$ and the face
+is at =rBC_initial=, the inner radius of the input profile.
+
+| =innerBC=          | rule for face =iBC=                                                                                             | =iBC= moves |
+|--------------------+-----------------------------------------------------------------------------------------------------------------+-------------|
+| ="wall"= (default) | $v(iBC)=0$, as in =SNEC= 1.0 ([[https://ui.adsabs.harvard.edu/abs/2015ApJ...814...63M][Morozova et al. 2015]])  | no          |
+| ="vacuum"=         | if $v(iBC+1)<0$: momentum equation with gravity and $p$, $Q$ of zone =iBC= above, vacuum below; else $v(iBC)=0$ | yes         |
+| ="diode"=          | $v(iBC)=\min(0, v(iBC+1))$                                                                                      | yes         |
+
+- ="vacuum"=: the face accelerates as
+  $\dot v_{iBC} = -Gm/r^2 - 4\pi r^2\,[p(iBC)+Q(iBC)]/(\Delta m_{iBC}/2)$.
+  The unbalanced pressure of zone =iBC= pulls the gas above inward
+  ("suction") when the inflow is subsonic.
+- ="diode"=: named after the Flash/Flash-X =DIODE= boundary (zero-gradient
+  guard cells, inflow velocity clipped to 0), but it is /not/ its
+  Lagrangian equivalent. The pressure of zone =iBC= is not balanced from
+  below, so the gas above can settle on zone =iBC= in hydrostatic
+  equilibrium and stop accreting. No =ib_dt_eta= limiter.
+- Inflow conditions (="vacuum"=, ="diode"=): a zone is excised as a
+  whole when its inner face crosses =rBC_initial=; =iBC= moves up and
+  the excised gas is booked as accreted (=scalars/ib_*= in the output).
+  The guard zones below =iBC= copy $\rho$, $\epsilon$, $p$, $T$ of zone
+  =iBC=. Ni in excised zones stops heating at once.
+- Optional parameters (inflow conditions only):
+  - =ib_wall_tend= [s]: $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=.
+    Default 0. Negative: =bomb_tend= (wall during the thermal bomb).
+  - =ib_dt_eta=: time-step limit while face =iBC= falls,
+    $\Delta t \le$ =ib_dt_eta= $\max(|v|, c_s)/|a|$ (="vacuum"= only).
+    Default 0 (off).
+- Legacy values, still accepted: =innerBC = " "= is ="wall"=;
+  =innerBC = "inflow"= is ="vacuum"=, or ="diode"= with the old
+  parameter =ib_rule = "diode"=. =ib_rule= with any other =innerBC= stops
+  the run.
+
 * Flowchart
 
 =snec= \rightarrow =timestep= \rightarrow =blstep= \rightarrow =hydro= or =hydro_rad= (where the calculation happens)
 
 * =hdf5= output
 
-=SNEC+fb= uses =hdf5= format for output. Using the python library
-=SNEC_output_parser= in =scripts=:
+=SNEC+fb= writes =Data/output.h5= (in =outdir=) with two groups:
+- =fields/*=: shape =(imax, n_out)=, one column per output, every
+  =dtout= (every =dtout/200= for $t$ < =max_t_dense_out=).
+- =scalars/*=: shape =(n_out_scalar,)=, one value per output, every
+  =dtout_scalar= (same dense early output). =scalars/time= holds the
+  output times [s]. The field snapshots are at the same times if
+  =dtout= = =dtout_scalar=.
+
+Read it with =read_snec_hdf5= in [[./scripts/SNEC_output_parser.py][scripts/SNEC_output_parser.py]]
+(=read_SNEC_hdf5= is the same function). The optional argument =keys=
+reads only the listed datasets, which saves time and memory for long
+runs:
 
 #+begin_src python
-  from SNEC_output_parser import read_SNEC_hdf5
-  data = read_SNEC_hdf5(root+"output.h5")
+  import numpy as np
+  from SNEC_output_parser import read_snec_hdf5
+  data = read_snec_hdf5(root + "Data/output.h5")                    # everything
+  data = read_snec_hdf5(root + "Data/output.h5",
+                        keys=["scalars/time", "fields/mass", "fields/vel"])
   for key, val in sorted(data.items()):
       val = np.atleast_1d(val)
       print(f"{key:<40}  {str(val.shape):<20}  {val.dtype}")
 #+end_src
 
-#+begin_src
-fields/E_shell                            (2442, 2407)          float64
-fields/H_1                                (2442, 2407)          float64
-fields/H_2                                (2442, 2407)          float64
-fields/He_1                               (2442, 2407)          float64
-fields/He_2                               (2442, 2407)          float64
-fields/He_3                               (2442, 2407)          float64
-fields/Q                                  (2442, 2407)          float64
-fields/cs2                                (2442, 2407)          float64
-fields/delta_time                         (2442, 2407)          float64
-fields/eps                                (2442, 2407)          float64
-fields/free_electron_frac                 (2442, 2407)          float64
-fields/kappa                              (2442, 2407)          float64
-fields/kappa_table                        (2442, 2407)          float64
-fields/logR_op                            (2442, 2407)          float64
-fields/logT                               (2442, 2407)          float64
-fields/lum                                (2442, 2407)          float64
-fields/mass                               (2442, 2407)          float64
-fields/p_rad                              (2442, 2407)          float64
-fields/photosphere_tracer                 (2442, 2407)          float64
-fields/press                              (2442, 2407)          float64
-fields/radius                             (2442, 2407)          float64
-fields/rho                                (2442, 2407)          float64
-fields/tau                                (2442, 2407)          float64
-fields/temp                               (2442, 2407)          float64
-fields/time_diff                          (2442, 2407)          float64
-fields/time_exp                           (2442, 2407)          float64
-fields/vel                                (2442, 2407)          float64
-fields/ye                                 (2442, 2407)          float64
-scalars/Ni_total_luminosity               (2407,)               float64
-scalars/T_eff                             (4814,)               float64
-scalars/index_lumshell                    (2407,)               int32
-scalars/index_photo                       (2407,)               int32
-scalars/inner_boundary                    (2407,)               int32
-scalars/lum_observed                      (2407,)               float64
-scalars/lum_photo                         (2407,)               float64
-scalars/mass_lumshell                     (2407,)               float64
-scalars/mass_photo                        (2407,)               float64
-scalars/opacity_corrupted                 (2407,)               int32
-scalars/rad_photo                         (2407,)               float64
-scalars/time                              (2407,)               float64
-scalars/vel_photo                         (2407,)               float64
+#+begin_src python
+  times       = data["scalars/time"]   # (n_out,), s
+  mass_grid   = data["fields/mass"]    # (n_zones, n_out), g
+  radius_grid = data["fields/radius"]  # (n_zones, n_out), cm
 #+end_src
 
-You can access variables as:
+Datasets (=imax= = 2442 zones and 6248 outputs in this example: 7 d,
+=innerBC = "vacuum"=, $M_{\rm Ni}>0$). Units are cgs. Face quantities (=mass=, =radius=, =vel=) are at the inner
+face of zone $i$ (index $i$); the others are zone averages.
 
-#+BEGIN_SRC  python
-    times       = data['fields/time']      # (n_times,), seconds
-    mass_grid   = (data['fields/mass']     # (n_zones, n_times), grams
-    radius_grid =  data['fields/radius']   # (n_zones, n_times), cm
-#+END_SRC
+| dataset                                                              | description                                                                                                 |
+|----------------------------------------------------------------------+-------------------------------------------------------------------------------------------------------------|
+| =fields/mass=                                                        | enclosed mass at face $i$ [g]                                                                               |
+| =fields/radius=                                                      | radius of face $i$ [cm]                                                                                     |
+| =fields/vel=                                                         | velocity of face $i$ [cm/s]                                                                                 |
+| =fields/rho=                                                         | density [g/cm^3]                                                                                            |
+| =fields/press=, =fields/p_rad=                                       | total and radiation pressure [erg/cm^3]                                                                     |
+| =fields/Q=                                                           | artificial viscosity [erg/cm^3]                                                                             |
+| =fields/eps=                                                         | specific internal energy [erg/g]                                                                            |
+| =fields/temp=, =fields/logT=                                         | temperature [K], $\log_{10} T$                                                                              |
+| =fields/cs2=                                                         | sound speed squared [cm^2/s^2]                                                                              |
+| =fields/ye=                                                          | electron fraction                                                                                           |
+| =fields/free_electron_frac=                                          | free electron fraction                                                                                      |
+| =fields/H_1=, =fields/H_2=                                           | H ionization fractions, state 1 = neutral (=src/simple_saha.F90=)                                           |
+| =fields/He_1= .. =fields/He_3=                                       | He ionization fractions, state 1 = neutral                                                                  |
+| =fields/kappa=                                                       | opacity with the floors [cm^2/g]                                                                            |
+| =fields/kappa_table=                                                 | tabulated opacity [cm^2/g]                                                                                  |
+| =fields/logR_op=                                                     | opacity-table variable $\log_{10} R$, $R = \rho/T_6^3$                                                      |
+| =fields/lum=                                                         | luminosity [erg/s]                                                                                          |
+| =fields/tau=                                                         | optical depth from the surface                                                                              |
+| =fields/delta_time=                                                  | CFL time of the zone [s]                                                                                    |
+| =fields/E_shell=                                                     | internal energy of the zone [erg]                                                                           |
+| =fields/time_diff=, =fields/time_exp=                                | diffusion and expansion times of the zone [s]                                                               |
+| =fields/photosphere_tracer=                                          | 1 at the photosphere zone, 0 elsewhere                                                                      |
+| =fields/Ni_deposit_function=                                         | Ni gamma-ray deposition function; only if =Ni_mass= > 0                                                     |
+| =scalars/time=, =scalars/dtime=                                      | time and time step [s]                                                                                      |
+| =scalars/lum_observed=                                               | observed bolometric luminosity [erg/s]                                                                      |
+| =scalars/lum_photo=, =scalars/T_eff=                                 | luminosity [erg/s] and effective temperature [K] at the photosphere                                         |
+| =scalars/mass_photo=, =scalars/rad_photo=, =scalars/vel_photo=       | photosphere mass [g], radius [cm], velocity [cm/s]                                                          |
+| =scalars/index_photo=                                                | zone index of the photosphere                                                                               |
+| =scalars/index_lumshell=, =scalars/mass_lumshell=                    | zone index and mass [g] of the luminosity shell                                                             |
+| =scalars/opacity_corrupted=                                          | 1 if the photosphere is in metal-rich gas below $\log T = 3.75$ (OPAL table edge)                           |
+| =scalars/Ni_total_luminosity=                                        | Ni gamma-ray power deposited in the grid [erg/s]                                                            |
+| =scalars/E_grid=                                                     | energy of the active grid (gravitational + internal + kinetic) [erg]                                        |
+| =scalars/E_bomb_in=, =scalars/E_Ni_in=                               | energy deposited by the thermal bomb and by Ni [erg]                                                        |
+| =scalars/E_rad_out=                                                  | energy radiated through the surface [erg]                                                                   |
+| =scalars/E_resid=                                                    | energy residual of the active grid [erg] (0 for exact conservation)                                         |
+| =scalars/inner_boundary=                                             | =iBC=, Fortran index of the first active zone (inflow =innerBC= only)                                       |
+| =scalars/ib_mass_acc=                                                | mass accreted through the inner boundary [g] (inflow only)                                                  |
+| =scalars/ib_eint_acc=, =scalars/ib_ekin_acc=, =scalars/ib_egrav_acc= | internal, kinetic, gravitational energy of the accreted gas [erg] (inflow only)                             |
+| =scalars/ib_mom_acc=                                                 | radial momentum of the accreted gas [g cm/s] (inflow only)                                                  |
+| =scalars/ib_work=, =scalars/ib_impulse=                              | work [erg] and outward impulse [g cm/s] of the boundary on the grid, beyond gravity, $p$, $Q$ (inflow only) |
+
+All =scalars/ib_*= and =scalars/E_*= are cumulative from $t=0$. The
+energy budget is
+=E_resid= = =E_grid= + $E_{\rm acc}$ + =E_rad_out= - =E_bomb_in= - =E_Ni_in= - =ib_work= - =E_grid=($t=0$),
+with $E_{\rm acc}$ the sum of =ib_eint_acc=, =ib_ekin_acc=, =ib_egrav_acc=
+(see =src/blmod.F90=, =src/conservation.F90=).
+With =innerBC = "wall"= the =scalars/inner_boundary= and =scalars/ib_*=
+datasets are not written.
 
 * Intermediate results
 

@@ -66,8 +66,8 @@ subroutine hydro
   ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
   ! face iBC follows the momentum equation with no pressure and no artificial
   ! viscosity below it (vacuum); otherwise it is a wall. Same rule as hydro_rad.
-  if (innerBC == "inflow") then
-     if (vel(iBC+1)<0 .and. ib_rule == "diode") then
+  if (ib_inflow) then
+     if (vel(iBC+1)<0 .and. innerBC == "diode") then
         ! diode: the face moves with the gas above it, no vacuum pull
         vel(iBC) = vel(iBC+1)
      else if (vel(iBC+1)<0) then
@@ -96,7 +96,7 @@ subroutine hydro
    r(i) = r_p(i) + dtime * vel(i)
 
    if((i.gt.iBC) .and. &
-        (innerBC /= "inflow")) then
+        (.not. ib_inflow)) then
       if (r(i).lt.r(i-1)) then
          write(*,*) 'radius of a gridpoint', i, 'is less than preceding'
          stop
@@ -109,7 +109,7 @@ subroutine hydro
   ! the initial smaller radius, a fixed boundary
   ! Same excision rule as hydro_rad: a zone is removed as a whole once its
   ! inner face has crossed rBC_initial. Keep the two solvers in sync.
-  if (innerBC == "inflow") then
+  if (ib_inflow) then
      iBC_new = iBC
      do i=iBC, imax-1
         if (r(i) < rBC_initial) iBC_new = i+1
