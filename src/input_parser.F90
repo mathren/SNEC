@@ -9,7 +9,6 @@ subroutine input_parser
 
   character(len=128) :: cpstring
   character(len=500) :: rmstring
-  character(len=200) :: line_ib_rule
   logical :: opt
   logical :: outdirthere
 
@@ -81,45 +80,18 @@ subroutine input_parser
 !********************** Inner boundary ****************************************
 
   call get_string_parameter('innerBC',innerBC,opt)
-  ! legacy values: " " -> "wall"; "inflow" -> "vacuum", or "diode" if the old
-  ! parameter ib_rule = "diode"
-  call get_string_parameter('ib_rule',line_ib_rule,.true.)
-  if (len_trim(innerBC) == 0) innerBC = "wall"
-  if (innerBC == "inflow") then
-     if (trim(line_ib_rule) == "diode") then
-        innerBC = "diode"
-     else if (trim(line_ib_rule) == "vacuum" .or. trim(line_ib_rule) == "NOTTHERE") then
-        innerBC = "vacuum"
-     else
-        write(6,*) "ib_rule must be vacuum or diode, got: ", trim(line_ib_rule)
-        stop
-     end if
-     write(6,*) "innerBC = inflow is deprecated; same as innerBC = ", trim(innerBC)
-  else if (trim(line_ib_rule) /= "NOTTHERE") then
-     write(6,*) "ib_rule is deprecated: set innerBC = vacuum or diode instead"
-     stop
-  end if
   if (innerBC /= "wall" .and. innerBC /= "vacuum" .and. innerBC /= "diode") then
      write(6,*) "innerBC must be wall, vacuum or diode, got: ", trim(innerBC)
      stop
   end if
-  ib_inflow = (innerBC /= "wall")
-  ! optional: keep the inner boundary a rigid wall (v(iBC) = 0, no excision)
-  ! until this time [s]; default 0 = inflow rule from t = 0
+
+  if (initial_data == "Thermal_Bomb") ib_wall_tend = bomb_tend
   call get_optional_double_parameter('ib_wall_tend',ib_wall_tend)
-  ! negative: wall for the duration of the thermal bomb (ib_wall_tend = bomb_tend)
-  if (ib_wall_tend < 0.0d0) then
-     if (initial_data.eq."Thermal_Bomb") then
-        ib_wall_tend = bomb_tend
-     else
-        write(6,*) "WARNING: ib_wall_tend < 0 needs a Thermal_Bomb; using 0"
-        ib_wall_tend = 0.0d0
-     end if
-  end if
-  if (ib_wall_tend > 0.0d0) write(6,*) "inner boundary is a wall until t [s] =", ib_wall_tend
-  ! optional: timestep limit for the falling inner-boundary face (0 = off)
   call get_optional_double_parameter('ib_dt_eta',ib_dt_eta)
-  if (ib_dt_eta > 0.0d0) write(6,*) "inner-boundary timestep limit, eta =", ib_dt_eta
+  if (ib_wall_tend < 0.0d0 .or. ib_dt_eta < 0.0d0) then
+     write(6,*) "ib_wall_tend and ib_dt_eta must be >= 0"
+     stop
+  end if
 
 !********************** WHEN TO DO THINGS *************************************
 

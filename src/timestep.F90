@@ -44,19 +44,16 @@ subroutine timestep
     dtime = dttrans
   endif
 
-  ! inflow BC: the face iBC falling into the vacuum below is not limited by
-  ! the CFL condition above, and its explicit update dominates the energy
-  ! error of the run (conservation.dat residual). Limit the fractional change
-  ! of its velocity per step: dt <= ib_dt_eta * max(|v_b|, c_s) / |a_b|.
-  ! (diode: same limit with the gravity-only acceleration of face iBC)
-  if (ib_inflow .and. ib_dt_eta > 0.0d0 .and. &
+  ! the falling face iBC is not limited by the CFL condition above:
+  ! limit the change of its velocity per step, dt <= eta * max(|v|, c_s) / |a|
+  if (innerBC /= "wall" .and. ib_dt_eta > 0.0d0 .and. &
        time >= ib_wall_tend .and. vel(iBC+1) < 0.0d0) then
-     if (innerBC == "diode") then
-        a_b = abs( ggrav*mass(iBC)/r(iBC)**2 * gravity_switch )
-     else
+     if (innerBC == "vacuum") then
         a_b = abs( ggrav*mass(iBC)/r(iBC)**2 * gravity_switch &
              + 4.0d0*pi*r(iBC)**2 * p(iBC) / (0.5d0*delta_mass(iBC)) &
              + 4.0d0*pi*cr(iBC)**2 * Q(iBC) / (0.5d0*delta_mass(iBC)) )
+     else if (innerBC == "diode") then
+        a_b = abs( ggrav*mass(iBC)/r(iBC)**2 * gravity_switch )
      end if
      if (a_b > 0.0d0) then
         dtime = min(dtime, ib_dt_eta * max(abs(vel(iBC)), sqrt(cs2(iBC))) / a_b)

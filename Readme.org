@@ -69,15 +69,15 @@ allowing to run the executable =snec= from anywhere.
 
 * Inner boundary condition
 
-Parameter =innerBC= in the =parameters= file. Face =iBC= is the inner
+Parameter =innerBC= in the =parameters= file (required). Face =iBC= is the inner
 face of the first active zone =iBC=; at $t=0$, =iBC= $=1$ and the face
 is at =rBC_initial=, the inner radius of the input profile.
 
-| =innerBC=          | rule for face =iBC=                                                                                             | =iBC= moves |
-|--------------------+-----------------------------------------------------------------------------------------------------------------+-------------|
-| ="wall"= (default) | $v(iBC)=0$, as in =SNEC= 1.0 ([[https://ui.adsabs.harvard.edu/abs/2015ApJ...814...63M][Morozova et al. 2015]])  | no          |
-| ="vacuum"=         | if $v(iBC+1)<0$: momentum equation with gravity and $p$, $Q$ of zone =iBC= above, vacuum below; else $v(iBC)=0$ | yes         |
-| ="diode"=          | if $v(iBC+1)<0$: gravity only ($p$, $Q$ copied below); else $v(iBC)=0$                                         | yes         |
+| =innerBC=  | rule for face =iBC=                                                                                             | =iBC= moves |
+|------------+-----------------------------------------------------------------------------------------------------------------+-------------|
+| ="wall"=   | $v(iBC)=0$, as in =SNEC= 1.0 ([[https://ui.adsabs.harvard.edu/abs/2015ApJ...814...63M][Morozova et al. 2015]])                                                             | no          |
+| ="vacuum"= | if $v(iBC+1)<0$: momentum equation with gravity and $p$, $Q$ of zone =iBC= above, vacuum below; else $v(iBC)=0$ | yes         |
+| ="diode"=  | if $v(iBC+1)<0$: gravity only ($p$, $Q$ copied below); else $v(iBC)=0$                                          | yes         |
 
 - ="vacuum"=: the face accelerates as
   $\dot v_{iBC} = -Gm/r^2 - 4\pi r^2\,[p(iBC)+Q(iBC)]/(\Delta m_{iBC}/2)$.
@@ -95,16 +95,19 @@ is at =rBC_initial=, the inner radius of the input profile.
   the excised gas is booked as accreted (=scalars/ib_*= in the output).
   The guard zones below =iBC= copy $\rho$, $\epsilon$, $p$, $T$ of zone
   =iBC=. Ni in excised zones stops heating at once.
-- Optional parameters (inflow conditions only):
-  - =ib_wall_tend= [s]: $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=.
-    Default 0. Negative: =bomb_tend= (wall during the thermal bomb).
-  - =ib_dt_eta=: time-step limit while face =iBC= falls,
-    $\Delta t \le$ =ib_dt_eta= $\max(|v|, c_s)/|a|$, with $a$ the acceleration of face =iBC=.
-    Default 0 (off).
-- Legacy values, still accepted: =innerBC = " "= is ="wall"=;
-  =innerBC = "inflow"= is ="vacuum"=, or ="diode"= with the old
-  parameter =ib_rule = "diode"=. =ib_rule= with any other =innerBC= stops
-  the run.
+- Parameters of the inflow conditions (ignored with ="wall"=):
+
+  | parameter      | default                                   | meaning                                                                                                                 |
+  |----------------+-------------------------------------------+-------------------------------------------------------------------------------------------------------------------------|
+  | =ib_wall_tend= | =bomb_tend= (=Thermal_Bomb=), 0 otherwise | [s] $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=. 0: inflow rule from $t=0$                                      |
+  | =ib_dt_eta=    | =3.0d-3=                                  | while face =iBC= falls, $\Delta t \le$ =ib_dt_eta= $\max(\vert v\vert, c_s)/\vert a\vert$, $a$ its acceleration. 0: off |
+
+  With the default =ib_wall_tend= the whole bomb energy is deposited before
+  the boundary can open. With =ib_wall_tend= = 0 the gas heated by the bomb
+  can expand inward through the boundary and is accreted with its energy.
+  The limiter is needed because the CFL condition does not constrain the
+  falling face, and its explicit update otherwise dominates the energy error.
+  Negative values stop the run.
 
 * Flowchart
 

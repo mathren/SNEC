@@ -69,7 +69,7 @@ def launch(binary, name, spec, cache):
                      dtout_check=f"{every*200}d0").items():
         s, n = re.subn(rf"(?m)^{k}\s*=.*$", lambda m: f"{k} = {v}", s)
         assert n == 1, k
-    # extra/overriding parameters, e.g. INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=3.0d-3"
+    # extra/overriding parameters, e.g. INFALL_PARAMS="ib_wall_tend=0.0d0;ib_dt_eta=0.0d0"
     for kv in filter(None, os.environ.get("INFALL_PARAMS", "").split(";")):
         k, v = (x.strip() for x in kv.split("=", 1))
         s, n = re.subn(rf"(?m)^{k}\s*=.*$", lambda m: f"{k} = {v}", s)

@@ -9,6 +9,7 @@ subroutine hydro
   integer :: iBC_new
   integer :: keytemp,keyerr
   real*8 :: dtv
+  logical :: ib_open
 
   ! Vaiables for implementing Newton-Raphson method
   real*8 :: function_star
@@ -63,35 +64,19 @@ subroutine hydro
       vel(1) = 0.0d0
   endif
 
-  ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
-  ! face iBC follows the momentum equation with no pressure and no artificial
-  ! viscosity below it (vacuum); otherwise it is a wall. Same rule as hydro_rad.
-  if (ib_inflow) then
-     if (vel(iBC+1)<0 .and. innerBC == "diode") then
-        ! diode (Lagrangian analogue of the Flash-X DIODE): the guard zone
-        ! below copies p and Q of zone iBC, so the pressure and viscosity
-        ! forces on face iBC cancel and only gravity acts on it
-        vel(iBC) = vel_p(iBC) &
-             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch
-     else if (vel(iBC+1)<0) then
-        ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
-        vel(iBC) = vel_p(iBC) &
-             ! gravity
-             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch   &
-             ! pressure
-             - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5d0*delta_mass(iBC))   &
-             ! artificial viscosity
-             - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC))/ (0.5d0*delta_mass(iBC))
-     else
-        vel(iBC) = 0.0d0
-     end if
-     ! optional early rigid wall (e.g. during the bomb): nothing is excised
-     if (time < ib_wall_tend) vel(iBC) = 0.0d0
-     ! work/impulse of the boundary on face iBC (uses r, p, Q before the update)
-     call ib_account_face(iBC, dtv)
-  else
+  ib_open = time >= ib_wall_tend .and. vel(iBC+1) < 0.0d0
+  if (innerBC == "wall" .or. .not. ib_open) then
      vel(iBC) = 0.0d0
+  else if (innerBC == "vacuum") then
+     vel(iBC) = vel_p(iBC) &
+          - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch &
+          - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5d0*delta_mass(iBC)) &
+          - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC)) / (0.5d0*delta_mass(iBC))
+  else if (innerBC == "diode") then
+     vel(iBC) = vel_p(iBC) &
+          - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch
   end if
+  if (innerBC /= "wall") call ib_account_face(iBC, dtv)
 
 
 !----------------------- update the radial coordinates-------------------------
@@ -99,7 +84,7 @@ subroutine hydro
    r(i) = r_p(i) + dtime * vel(i)
 
    if((i.gt.iBC) .and. &
-        (.not. ib_inflow)) then
+        (innerBC == "wall")) then
       if (r(i).lt.r(i-1)) then
          write(*,*) 'radius of a gridpoint', i, 'is less than preceding'
          stop
@@ -112,7 +97,7 @@ subroutine hydro
   ! the initial smaller radius, a fixed boundary
   ! Same excision rule as hydro_rad: a zone is removed as a whole once its
   ! inner face has crossed rBC_initial. Keep the two solvers in sync.
-  if (ib_inflow) then
+  if (innerBC /= "wall") then
      iBC_new = iBC
      do i=iBC, imax-1
         if (r(i) < rBC_initial) iBC_new = i+1

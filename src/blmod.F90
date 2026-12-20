@@ -277,32 +277,10 @@ module parameters
 
   !---------------------- Inner boundary condition ----------------
 
-  ! inner boundary condition, parameter innerBC:
-  ! "wall" (default; SNEC 1.0, Morozova+15): v(iBC) = 0, iBC never moves
-  ! "vacuum": inflow BC. If the gas above falls in (vel(iBC+1) < 0), face iBC
-  !   follows the momentum equation with gravity and the pressure and
-  !   viscosity of zone iBC, vacuum below (it pulls the gas in); else a wall
-  ! "diode": inflow BC, Lagrangian analogue of the Flash-X DIODE
-  !   (zero-gradient guard cells, inflow into the domain clipped to 0). If the
-  !   gas above falls in, the guard zone copies p and Q of zone iBC, so face
-  !   iBC feels gravity only: dv/dt = -G m/r^2; else a wall. (The earlier
-  !   rule vel(iBC) = min(0, vel(iBC+1)), branch inflow_diode, is removed: it
-  !   acted as a moving wall and the gas above settled on zone iBC.)
-  ! inflow BCs ("vacuum", "diode"): a zone is excised as a whole once its
-  ! inner face crosses rBC_initial (iBC moves up)
-  ! legacy values (input_parser.F90): " " -> "wall"; "inflow" -> "vacuum", or
-  ! "diode" with the old parameter ib_rule = "diode"
-  character(len=256) :: innerBC = "wall"
-  logical :: ib_inflow = .false.  ! innerBC is "vacuum" or "diode"
-  ! inflow BC only: rigid wall (v(iBC) = 0, no excision) for time <= this.
-  ! 0 (default): inflow rule from t = 0, so gas heated by the bomb can expand
-  ! inwards through the boundary and its energy is accreted ("swallowed").
-  ! < 0: set to bomb_tend in input_parser (Thermal_Bomb only), i.e. the full
-  ! bomb energy is deposited and heated gas may fall in after the bomb.
-  real*8 :: ib_wall_tend = 0.0d0
-  ! inflow BC only: while face iBC falls, dt <= ib_dt_eta*max(|v|,c_s)/|a| at
-  ! that face (timestep.F90). 0 (default): off.
-  real*8 :: ib_dt_eta = 0.0d0
+  ! see Readme.org, "Inner boundary condition"
+  character(len=256) :: innerBC = "wall"   ! "wall", "vacuum" or "diode"
+  real*8 :: ib_wall_tend = 0.0d0           ! [s] default: bomb_tend
+  real*8 :: ib_dt_eta = 3.0d-3
 
 end module parameters
 

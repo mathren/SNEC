@@ -11,6 +11,7 @@ subroutine hydro_rad
   integer :: iBC_new
   real*8 :: rBC
   real*8 :: dtv
+  logical :: ib_open
 
   ! Variables for inversion of Jacobian
   external :: dgbsv
@@ -74,35 +75,19 @@ subroutine hydro_rad
           - dtv * 4.0d0*pi * (cr(i)**2 * Q(i) - cr(i-1)**2 * Q(i-1))/delta_cmass(i-1)
   end do
 
-  if (ib_inflow) then
-     ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
-     ! face iBC follows the momentum equation with no pressure and no artificial
-     ! viscosity below it (vacuum); otherwise vel(iBC)=0 like in a normal SNEC run
-     if (vel(iBC+1)<0 .and. innerBC == "diode") then
-        ! diode (Lagrangian analogue of the Flash-X DIODE): the guard zone
-        ! below copies p and Q of zone iBC, so the pressure and viscosity
-        ! forces on face iBC cancel and only gravity acts on it
-        vel(iBC) = vel_p(iBC) &
-             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch
-     else if (vel(iBC+1)<0) then
-        ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
-        vel(iBC) = vel_p(iBC) &
-             ! gravity
-             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch   &
-             ! pressure
-             - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5d0*delta_mass(iBC))   &
-             ! artificial viscosity
-             - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC))/ (0.5d0*delta_mass(iBC))
-     else
-        vel(iBC)=0.0d0
-     end if
-     ! optional early rigid wall (e.g. during the bomb): nothing is excised
-     if (time < ib_wall_tend) vel(iBC) = 0.0d0
-     ! work/impulse of the boundary on face iBC (uses r, p, Q before the update)
-     call ib_account_face(iBC, dtv)
-  else
+  ib_open = time >= ib_wall_tend .and. vel(iBC+1) < 0.0d0
+  if (innerBC == "wall" .or. .not. ib_open) then
      vel(iBC) = 0.0d0
+  else if (innerBC == "vacuum") then
+     vel(iBC) = vel_p(iBC) &
+          - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch &
+          - dtv * 4.0d0*pi*r(iBC)**2 * (p(iBC)) / (0.5d0*delta_mass(iBC)) &
+          - dtv * 4.0d0*pi * (cr(iBC)**2 * Q(iBC)) / (0.5d0*delta_mass(iBC))
+  else if (innerBC == "diode") then
+     vel(iBC) = vel_p(iBC) &
+          - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch
   end if
+  if (innerBC /= "wall") call ib_account_face(iBC, dtv)
 
   !----------------------- update the radial coordinates-------------------------
   do i=iBC, imax
@@ -123,7 +108,7 @@ subroutine hydro_rad
   ! this branch became much slower than its parent. It is also unphysical:
   ! the clamp compresses the zone without any corresponding velocity
   ! divergence, so it does spurious pdV work on the innermost zone.
-  if (ib_inflow) then
+  if (innerBC /= "wall") then
      iBC_new = iBC
      rBC = rBC_initial
      if (bct_active(time)) rBC = rbc_factor*rBC_initial ! tests/infall

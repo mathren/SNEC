@@ -23,7 +23,7 @@ current rule.
 
 From the =SNEC= root, after =make= and with =SNEC_DIR= set:
 #+begin_src bash
-  export INFALL_RUNS=$PWD/tests/infall/runs_ib INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=3.0d-3"
+  export INFALL_RUNS=$PWD/tests/infall/runs_ib
   NPROC=16 python3 tests/infall/run_tests.py ./snec      # run + analyze
   python3 tests/infall/run_tests.py --analyze-only       # analyze only
   python3 tests/infall/plot_report.py                    # figures_7d50/
@@ -31,17 +31,17 @@ From the =SNEC= root, after =make= and with =SNEC_DIR= set:
 - =../../parameters= is the template for every run.
 - Without =INFALL_RUNS= the output goes to =tests/infall/runs/=. Figures go to
   =figures_7d50/=, or to =$INFALL_FIGS= if set.
-- =INFALL_PARAMS="ib_wall_tend=-1.0d0;ib_dt_eta=3.0d-3"= adds or overrides lines of the
-  =parameters= file in every run. Note: with =ib_dt_eta= > 0 the timestep differs between
+- =INFALL_PARAMS="ib_wall_tend=0.0d0;ib_dt_eta=0.0d0"= adds or overrides lines of the
+  =parameters= file in every run (defaults: =ib_wall_tend= = =bomb_tend=, =ib_dt_eta= = 3e-3). Note: with =ib_dt_eta= > 0 the timestep differs between
   paired runs, which weakens the supersonic test. Keep it 0 for the paired tests.
 - =INFALL_ONLY='^E7.0(early)?_(ref|noise|super|sub)'= runs and analyzes only the runs whose
   name matches this regular expression (here: the paired tests, not the full and ghost runs).
 - Run directories (not in git, see =.gitignore=):
-  | Directory          | Build / parameters                                   | Used for |
-  |--------------------+------------------------------------------------------+----------|
-  | =runs/=            | no wall, no timestep limit (1.27e51 erg deposited)   | older numbers below |
-  | =runs_ib/=         | =ib_wall_tend=-1=, =ib_dt_eta=3e-3= (1.59e51 erg)    | cost, energy budget, full run |
-  | =runs_ib_nolim/=   | =ib_wall_tend=-1=, =ib_dt_eta=0= (paired tests only; full and ghost runs are links to =runs_ib/=) | matched-timestep pairs |
+  | Directory        | Build / parameters                                                                                     | Used for                      |
+  |------------------+--------------------------------------------------------------------------------------------------------+-------------------------------|
+  | =runs/=          | =ib_wall_tend=0=, =ib_dt_eta=0= (1.27e51 erg deposited)                                                | older numbers below           |
+  | =runs_ib/=       | defaults: wall until =bomb_tend=, =ib_dt_eta=3e-3= (1.59e51 erg)                                       | cost, energy budget, full run |
+  | =runs_ib_nolim/= | wall until =bomb_tend=, =ib_dt_eta=0= (paired tests only; full and ghost runs are links to =runs_ib/=) | matched-timestep pairs        |
 - Wall times in the output are measured with all runs in parallel: only comparable
   to each other.
 - Finished runs (with a =done= file) are skipped: delete the run directory after
@@ -50,14 +50,14 @@ From the =SNEC= root, after =make= and with =SNEC_DIR= set:
 
 * Names and units
 
-| Name     | Meaning                                                      |
-|----------+--------------------------------------------------------------|
+| Name       | Meaning                                                        |
+|------------+----------------------------------------------------------------|
 | =ref=      | Reference: boundary where =hydro_rad= puts it                  |
 | =noise=    | Same as =ref= with half the timestep: sets the numerical noise |
-| =super_fN= | Boundary moved out to N r_{0}, where infall is supersonic       |
-| =sub_fN=   | Boundary moved out to N r_{0}, where infall is subsonic         |
-| =full=     | Run from t = 0 to 86 400 s                                   |
-| =ghost=    | Swallowed gas corrupted on purpose                           |
+| =super_fN= | Boundary moved out to N r_{0}, where infall is supersonic      |
+| =sub_fN=   | Boundary moved out to N r_{0}, where infall is subsonic        |
+| =full=     | Run from t = 0 to 86 400 s                                     |
+| =ghost=    | Swallowed gas corrupted on purpose                             |
 
 r_{0} = =rBC_initial= = 1.595e8 cm. Positive Mach number means infall. t_{0} is the
 time at which the boundary is moved. Everything is for 7d50 erg and the farmer23
@@ -83,7 +83,7 @@ where $\Delta\bar{m}_i$ (=delta_cmass(i)=) is the mass between the centers of zo
 and $\Delta m_i$ (=delta_mass(i)=) below is the mass of zone i.
 
 The boundary is a solid wall unless the gas above is falling in, and always until
-=ib_wall_tend= (=-1=: until =bomb_tend=):
+=ib_wall_tend= (default =bomb_tend=):
 
 \begin{equation}
 v_b^{\mathrm{new}} = 0 \qquad \text{if } v_{b+1}^{\mathrm{new}} \ge 0 \text{ or } t < t_{\mathrm{wall}}

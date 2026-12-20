@@ -88,5 +88,5 @@ sedov 		    = 0
 
 #___________INNER BOUNDARY________
 
-# "wall" (default), "vacuum" or "diode", see Readme.org
+# "wall", "vacuum" or "diode", see Readme.org
 innerBC = "wall"

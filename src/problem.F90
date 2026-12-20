@@ -26,11 +26,11 @@ subroutine problem
 
   !****************************** Inner boundary condition *************************************
 
-  if (ib_inflow) then
-     write(*,*) "Using inflow inner boundary condition! innerBC = ", trim(innerBC)
-  else
-     write(*,*) "Default inner boundary condition! innerBC = ", trim(innerBC)
-  endif
+  write(*,*) "Inner boundary condition: innerBC = ", trim(innerBC)
+  if (innerBC /= "wall") then
+     write(*,*) "  wall until ib_wall_tend [s] = ", ib_wall_tend
+     write(*,*) "  timestep limiter ib_dt_eta  = ", ib_dt_eta
+  end if
 
 
   !****************************** EOS setup *************************************
