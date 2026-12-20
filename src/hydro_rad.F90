@@ -79,8 +79,11 @@ subroutine hydro_rad
      ! face iBC follows the momentum equation with no pressure and no artificial
      ! viscosity below it (vacuum); otherwise vel(iBC)=0 like in a normal SNEC run
      if (vel(iBC+1)<0 .and. innerBC == "diode") then
-        ! diode: the face moves with the gas above it, no vacuum pull
-        vel(iBC) = vel(iBC+1)
+        ! diode (Lagrangian analogue of the Flash-X DIODE): the guard zone
+        ! below copies p and Q of zone iBC, so the pressure and viscosity
+        ! forces on face iBC cancel and only gravity acts on it
+        vel(iBC) = vel_p(iBC) &
+             - dtv * ggrav*mass(iBC) / r(iBC)**2 *gravity_switch
      else if (vel(iBC+1)<0) then
         ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
         vel(iBC) = vel_p(iBC) &

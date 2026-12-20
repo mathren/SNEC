@@ -77,17 +77,19 @@ is at =rBC_initial=, the inner radius of the input profile.
 |--------------------+-----------------------------------------------------------------------------------------------------------------+-------------|
 | ="wall"= (default) | $v(iBC)=0$, as in =SNEC= 1.0 ([[https://ui.adsabs.harvard.edu/abs/2015ApJ...814...63M][Morozova et al. 2015]])  | no          |
 | ="vacuum"=         | if $v(iBC+1)<0$: momentum equation with gravity and $p$, $Q$ of zone =iBC= above, vacuum below; else $v(iBC)=0$ | yes         |
-| ="diode"=          | $v(iBC)=\min(0, v(iBC+1))$                                                                                      | yes         |
+| ="diode"=          | if $v(iBC+1)<0$: gravity only ($p$, $Q$ copied below); else $v(iBC)=0$                                         | yes         |
 
 - ="vacuum"=: the face accelerates as
   $\dot v_{iBC} = -Gm/r^2 - 4\pi r^2\,[p(iBC)+Q(iBC)]/(\Delta m_{iBC}/2)$.
   The unbalanced pressure of zone =iBC= pulls the gas above inward
   ("suction") when the inflow is subsonic.
-- ="diode"=: named after the Flash/Flash-X =DIODE= boundary (zero-gradient
-  guard cells, inflow velocity clipped to 0), but it is /not/ its
-  Lagrangian equivalent. The pressure of zone =iBC= is not balanced from
-  below, so the gas above can settle on zone =iBC= in hydrostatic
-  equilibrium and stop accreting. No =ib_dt_eta= limiter.
+- ="diode"=: Lagrangian analogue of the Flash/Flash-X =DIODE= boundary
+  (zero-gradient guard cells, inflow into the domain clipped to 0). The
+  guard zone copies $p$ and $Q$ of zone =iBC=, so the pressure and
+  viscosity forces on face =iBC= cancel and it feels gravity only,
+  $\dot v_{iBC} = -Gm/r^2$. No suction and no support from below.
+  (Branch =inflow_diode= used $v(iBC)=\min(0, v(iBC+1))$ instead; that
+  rule acted as a moving wall and the gas above settled on zone =iBC=.)
 - Inflow conditions (="vacuum"=, ="diode"=): a zone is excised as a
   whole when its inner face crosses =rBC_initial=; =iBC= moves up and
   the excised gas is booked as accreted (=scalars/ib_*= in the output).
@@ -97,7 +99,7 @@ is at =rBC_initial=, the inner radius of the input profile.
   - =ib_wall_tend= [s]: $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=.
     Default 0. Negative: =bomb_tend= (wall during the thermal bomb).
   - =ib_dt_eta=: time-step limit while face =iBC= falls,
-    $\Delta t \le$ =ib_dt_eta= $\max(|v|, c_s)/|a|$ (="vacuum"= only).
+    $\Delta t \le$ =ib_dt_eta= $\max(|v|, c_s)/|a|$, with $a$ the acceleration of face =iBC=.
     Default 0 (off).
 - Legacy values, still accepted: =innerBC = " "= is ="wall"=;
   =innerBC = "inflow"= is ="vacuum"=, or ="diode"= with the old

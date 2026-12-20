@@ -282,11 +282,12 @@ module parameters
   ! "vacuum": inflow BC. If the gas above falls in (vel(iBC+1) < 0), face iBC
   !   follows the momentum equation with gravity and the pressure and
   !   viscosity of zone iBC, vacuum below (it pulls the gas in); else a wall
-  ! "diode": inflow BC. vel(iBC) = min(0, vel(iBC+1)): the face moves with the
-  !   gas above it, no vacuum pull, no ib_dt_eta limiter. Named after the
-  !   Flash-X DIODE (zero-gradient guard cells, inflow clipped to 0), but it
-  !   is not its Lagrangian equivalent: the pressure of zone iBC is not
-  !   balanced from below, so the gas above can settle on zone iBC
+  ! "diode": inflow BC, Lagrangian analogue of the Flash-X DIODE
+  !   (zero-gradient guard cells, inflow into the domain clipped to 0). If the
+  !   gas above falls in, the guard zone copies p and Q of zone iBC, so face
+  !   iBC feels gravity only: dv/dt = -G m/r^2; else a wall. (The earlier
+  !   rule vel(iBC) = min(0, vel(iBC+1)), branch inflow_diode, is removed: it
+  !   acted as a moving wall and the gas above settled on zone iBC.)
   ! inflow BCs ("vacuum", "diode"): a zone is excised as a whole once its
   ! inner face crosses rBC_initial (iBC moves up)
   ! legacy values (input_parser.F90): " " -> "wall"; "inflow" -> "vacuum", or
