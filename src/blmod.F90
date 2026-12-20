@@ -287,6 +287,14 @@ module parameters
   ! inflow BC only: while face iBC falls, dt <= ib_dt_eta*max(|v|,c_s)/|a| at
   ! that face (timestep.F90). 0 (default): off.
   real*8 :: ib_dt_eta = 0.0d0
+  ! inflow BC only: rule for the falling face iBC (vel(iBC+1) < 0)
+  ! "vacuum" (default): momentum equation of face iBC with gravity and the
+  !   pressure and viscosity of zone iBC, vacuum below (pulls the gas in)
+  ! "diode": Lagrangian analogue of the Flash/Flash-X DIODE boundary
+  !   (outflow with zero-gradient guard cells, normal velocity clipped so that
+  !   nothing flows back in): vel(iBC) = min(0, vel(iBC+1)); the guard zones
+  !   already copy rho, eps, p, T of zone iBC, so the boundary exerts no pull
+  character(len=16) :: ib_rule = "vacuum"
 
 end module parameters
 

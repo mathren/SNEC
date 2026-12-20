@@ -78,7 +78,10 @@ subroutine hydro_rad
      ! inflow-only (no backreaction) inner boundary: if the gas above falls in,
      ! face iBC follows the momentum equation with no pressure and no artificial
      ! viscosity below it (vacuum); otherwise vel(iBC)=0 like in a normal SNEC run
-     if (vel(iBC+1)<0) then
+     if (vel(iBC+1)<0 .and. ib_rule == "diode") then
+        ! diode: the face moves with the gas above it, no vacuum pull
+        vel(iBC) = vel(iBC+1)
+     else if (vel(iBC+1)<0) then
         ! (mass between face iBC and the center of its zone: delta_mass(iBC)/2)
         vel(iBC) = vel_p(iBC) &
              ! gravity
