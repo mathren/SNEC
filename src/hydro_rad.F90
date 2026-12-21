@@ -96,9 +96,16 @@ subroutine hydro_rad
 
   ! now we have updated radii and velocities: do we need to move the
   ! inner boundary index (iBC)? A Lagrangian zone is excised as a WHOLE as
-  ! soon as its inner face has crossed rBC_initial, i.e. iBC is the first
-  ! face at or above rBC_initial. Scanning the whole range (instead of
-  ! stopping at the first hit) absorbs several crossings in one step.
+  ! soon as its OUTER face has crossed rBC_initial, i.e. once all its mass
+  ! is below rBC_initial; iBC is the first zone whose outer face is at or
+  ! above rBC_initial. The inner face of zone iBC can therefore be below
+  ! rBC_initial. It is also excised once its inner face is below
+  ! ib_r_floor*rBC_initial: with the diode/vacuum rule the inner face of a
+  ! zone expanded by the bomb free-falls through r = 0 before its outer face
+  ! reaches rBC_initial. Scanning the whole range (instead of stopping at the
+  ! first hit) absorbs several crossings in one step. (An inner-face rule excises
+  ! a hot, expanding zone after a single step of inward motion of its inner
+  ! face, which removes a resolution-dependent amount of bomb energy.)
   !
   ! N.B.: do NOT clamp r(iBC) back onto rBC_initial. delta_mass(iBC) is a
   ! fixed Lagrangian mass, so shrinking the zone volume by hand drives
@@ -113,7 +120,7 @@ subroutine hydro_rad
      rBC = rBC_initial
      if (bct_active(time)) rBC = rbc_factor*rBC_initial ! tests/infall
      do i=iBC, imax-1
-        if (r(i) < rBC) iBC_new = i+1
+        if (r(i+1) < rBC .or. r(i) < ib_r_floor*rBC) iBC_new = i+1
      end do
 
      if (iBC_new.ge.imax-1) then
@@ -134,7 +141,7 @@ subroutine hydro_rad
         ! optical_depth, nickel_heating/map_find_index and analysis assume a
         ! monotonic r(1:imax), and conservation divides by cr(i)
         do i=1, iBC-1
-           r(i) = rBC_initial*(0.10d0 + 0.85d0*dble(i-1)/dble(iBC-1))
+           r(i) = r(iBC)*(0.10d0 + 0.85d0*dble(i-1)/dble(iBC-1))
         end do
      end if
   end if
@@ -165,8 +172,7 @@ subroutine hydro_rad
   !but multiplied by the artificial viscosity, which is zero at the last point
 
   ! zero-gradient ghost state inside the excised region. This has to come
-  ! AFTER the rho/cr update: doing it before (as in the parent commit) copies
-  ! the previous-step rho(iBC) into the ghosts.
+  ! AFTER the rho/cr update
   if (iBC>1) then
      do i=1, iBC-1
         cr(i) = ( ( r(i)**3 + r(i+1)**3 ) / 2.0d0 )**(1.0d0/3.0d0)

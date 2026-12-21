@@ -282,6 +282,10 @@ module parameters
   character(len=256) :: innerBC = "wall"   ! "wall", "vacuum" or "diode"
   real*8 :: ib_wall_tend = 0.0d0           ! [s] default: bomb_tend
   real*8 :: ib_dt_eta = 3.0d-3
+  ! zone iBC is excised once its outer face is below rBC_initial, or its
+  ! inner face is below ib_r_floor*rBC_initial (the inner face of an
+  ! expanded zone can otherwise free-fall through r = 0)
+  real*8, parameter :: ib_r_floor = 0.5d0
 
 end module parameters
 

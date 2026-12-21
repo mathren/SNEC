@@ -91,8 +91,20 @@ is at =rBC_initial=, the inner radius of the input profile.
   (Branch =inflow_diode= used $v(iBC)=\min(0, v(iBC+1))$ instead; that
   rule acted as a moving wall and the gas above settled on zone =iBC=.)
 - Inflow conditions (="vacuum"=, ="diode"=): a zone is excised as a
-  whole when its inner face crosses =rBC_initial=; =iBC= moves up and
+  whole when its outer face is below =rBC_initial= (all its mass is
+  inside), or its inner face is below =ib_r_floor= $\times$ =rBC_initial=
+  (=ib_r_floor= $=0.5$, constant in =blmod.F90=); =iBC= moves up and
   the excised gas is booked as accreted (=scalars/ib_*= in the output).
+  The inner face of zone =iBC= can thus be below =rBC_initial=.
+  - Why not the inner face at =rBC_initial= (previous rule): at the end
+    of the bomb the infall of the progenitor can open the boundary for a
+    few steps; one step of inward motion then excised the hottest zone
+    with its bomb energy, a loss $\propto$ the mass of zone 1 (11% of
+    =final_energy= at 2442 zones, 5.6% at 2x zones).
+  - Why the floor: a zone inflated by the bomb (outer face at
+    $\sim 10\,$ =rBC_initial=) is held by $v(iBC)=0$ until fallback; once
+    the boundary opens, its inner face free-falls through $r=0$ long
+    before the outer face reaches =rBC_initial=.
   The guard zones below =iBC= copy $\rho$, $\epsilon$, $p$, $T$ of zone
   =iBC=. Ni in excised zones stops heating at once.
 - Parameters of the inflow conditions (ignored with ="wall"=):
