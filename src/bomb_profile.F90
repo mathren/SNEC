@@ -51,14 +51,20 @@ subroutine bomb_pattern
 
       coef_A = log(ratio_mass)/(mass(bomb_end_point) - mass(bomb_start_point))
 
+      ! weights relative to mass(bomb_start_point): the profile is the same
+      ! (the constant factor cancels in coef_B), but exp(-coef_A*mass(i))
+      ! underflowed to 0 for narrow bombs (coef_A*mass ~ 760 for 0.01 Msun
+      ! at 1.4 Msun), which gave coef_B = inf and no bomb energy. The array
+      ! index starts at 1 (exponent_array has bomb_spread elements).
       do i=bomb_start_point, bomb_end_point
-        exponent_array(i) = delta_mass(i) * exp( - coef_A * mass(i) )
+        exponent_array(i-bomb_start_point+1) = delta_mass(i) &
+             * exp( - coef_A * (mass(i) - mass(bomb_start_point)) )
       end do
 
       coef_B = current_luminosity/sum(exponent_array(1:bomb_spread))
 
       do i=bomb_start_point, bomb_end_point
-        bomb_heating(i) = coef_B * exp( - coef_A * mass(i) )
+        bomb_heating(i) = coef_B * exp( - coef_A * (mass(i) - mass(bomb_start_point)) )
       end do
 
   else

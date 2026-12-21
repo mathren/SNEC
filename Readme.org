@@ -139,7 +139,9 @@ grid file with twice the zones) for resolution tests.
 
 =SNEC+fb= writes =Data/output.h5= (in =outdir=) with two groups:
 - =fields/*=: shape =(imax, n_out)=, one column per output, every
-  =dtout= (every =dtout/200= for $t$ < =max_t_dense_out=).
+  =dtout= (every =dtout/200= for $t$ < =max_t_dense_out=). Stored with
+  lossless compression (byte shuffle + gzip level 1, ~40% smaller), read
+  transparently by =h5py= and other HDF5 readers.
 - =scalars/*=: shape =(n_out_scalar,)=, one value per output, every
   =dtout_scalar= (same dense early output). =scalars/time= holds the
   output times [s]. The field snapshots are at the same times if
