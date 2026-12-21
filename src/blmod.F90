@@ -285,7 +285,7 @@ module parameters
   ! zone iBC is excised once its outer face is below rBC_initial, or its
   ! inner face is below ib_r_floor*rBC_initial (the inner face of an
   ! expanded zone can otherwise free-fall through r = 0)
-  real*8, parameter :: ib_r_floor = 0.5d0
+  real*8 :: ib_r_floor = 0.5d0
 
 end module parameters
 

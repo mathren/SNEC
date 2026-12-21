@@ -92,6 +92,11 @@ subroutine input_parser
      write(6,*) "ib_wall_tend and ib_dt_eta must be >= 0"
      stop
   end if
+  call get_optional_double_parameter('ib_r_floor',ib_r_floor)
+  if (ib_r_floor <= 0.0d0 .or. ib_r_floor >= 1.0d0) then
+     write(6,*) "ib_r_floor must be in (0, 1)"
+     stop
+  end if
 
 !********************** WHEN TO DO THINGS *************************************
 

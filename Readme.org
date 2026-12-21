@@ -93,7 +93,7 @@ is at =rBC_initial=, the inner radius of the input profile.
 - Inflow conditions (="vacuum"=, ="diode"=): a zone is excised as a
   whole when its outer face is below =rBC_initial= (all its mass is
   inside), or its inner face is below =ib_r_floor= $\times$ =rBC_initial=
-  (=ib_r_floor= $=0.5$, constant in =blmod.F90=); =iBC= moves up and
+  (see the table below); =iBC= moves up and
   the excised gas is booked as accreted (=scalars/ib_*= in the output).
   The inner face of zone =iBC= can thus be below =rBC_initial=.
   - Why not the inner face at =rBC_initial= (previous rule): at the end
@@ -109,10 +109,11 @@ is at =rBC_initial=, the inner radius of the input profile.
   =iBC=. Ni in excised zones stops heating at once.
 - Parameters of the inflow conditions (ignored with ="wall"=):
 
-  | parameter      | default                                   | meaning                                                                                                                 |
-  |----------------+-------------------------------------------+-------------------------------------------------------------------------------------------------------------------------|
-  | =ib_wall_tend= | =bomb_tend= (=Thermal_Bomb=), 0 otherwise | [s] $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=. 0: inflow rule from $t=0$                                      |
-  | =ib_dt_eta=    | =3.0d-3=                                  | while face =iBC= falls, $\Delta t \le$ =ib_dt_eta= $\max(\vert v\vert, c_s)/\vert a\vert$, $a$ its acceleration. 0: off |
+  | parameter      | default                                   | meaning                                                                                                                                                                                             |
+  |----------------+-------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+  | =ib_wall_tend= | =bomb_tend= (=Thermal_Bomb=), 0 otherwise | [s] $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=. 0: inflow rule from $t=0$                                                                                                                  |
+  | =ib_dt_eta=    | =3.0d-3=                                  | while face =iBC= falls, $\Delta t \le$ =ib_dt_eta= $\max(\vert v\vert, c_s)/\vert a\vert$, $a$ its acceleration. 0: off                                                                             |
+  | =ib_r_floor=   | =0.5d0=                                   | zone =iBC= is also excised once its inner face is below =ib_r_floor= $\times$ =rBC_initial=; must be in $(0, 1)$. Values 0.1-0.5 gave identical results in 100 s tests (farmer23, diode and vacuum) |
 
   With the default =ib_wall_tend= the whole bomb energy is deposited before
   the boundary can open. With =ib_wall_tend= = 0 the gas heated by the bomb
