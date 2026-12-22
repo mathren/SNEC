@@ -93,6 +93,12 @@ subroutine input_parser
      stop
   end if
   call get_optional_double_parameter('ib_r_floor',ib_r_floor)
+  call get_optional_string_parameter('ib_excise_rule',ib_excise_rule)
+  if (ib_excise_rule /= "outer_or_floor" .and. ib_excise_rule /= "floor_only") then
+     write(6,*) "ib_excise_rule must be outer_or_floor or floor_only, got: ", trim(ib_excise_rule)
+     stop
+  end if
+  ib_floor_only = (ib_excise_rule == "floor_only")
   if (ib_r_floor <= 0.0d0 .or. ib_r_floor >= 1.0d0) then
      write(6,*) "ib_r_floor must be in (0, 1)"
      stop
@@ -262,6 +268,19 @@ contains
         call get_double_parameter(parname,par,.false.)
 
     end subroutine get_optional_double_parameter
+
+    subroutine get_optional_string_parameter(parname,par)
+        ! leaves par (its default) untouched if parname is not in the file
+        implicit none
+        character(*) parname
+        character(*) par
+        character*256 line_string
+
+        call get_string_parameter(parname,line_string,.true.)
+        if(trim(adjustl(line_string)).eq."NOTTHERE") return
+        par = trim(adjustl(line_string))
+
+    end subroutine get_optional_string_parameter
 
     subroutine get_integer_parameter(parname,par,opt)
 

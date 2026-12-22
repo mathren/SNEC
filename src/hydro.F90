@@ -100,7 +100,11 @@ subroutine hydro
   if (innerBC /= "wall") then
      iBC_new = iBC
      do i=iBC, imax-1
-        if (r(i+1) < rBC_initial .or. r(i) < ib_r_floor*rBC_initial) iBC_new = i+1
+        if (ib_floor_only) then
+           if (r(i) < ib_r_floor*rBC_initial) iBC_new = i+1
+        else if (r(i+1) < rBC_initial .or. r(i) < ib_r_floor*rBC_initial) then
+           iBC_new = i+1
+        end if
      end do
      if (iBC_new.ge.imax-1) then
         write(*,*) "hydro: inner boundary reached the outer zones, stopping"

@@ -120,7 +120,11 @@ subroutine hydro_rad
      rBC = rBC_initial
      if (bct_active(time)) rBC = rbc_factor*rBC_initial ! tests/infall
      do i=iBC, imax-1
-        if (r(i+1) < rBC .or. r(i) < ib_r_floor*rBC) iBC_new = i+1
+        if (ib_floor_only) then
+           if (r(i) < ib_r_floor*rBC) iBC_new = i+1
+        else if (r(i+1) < rBC .or. r(i) < ib_r_floor*rBC) then
+           iBC_new = i+1
+        end if
      end do
 
      if (iBC_new.ge.imax-1) then

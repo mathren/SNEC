@@ -286,6 +286,11 @@ module parameters
   ! inner face is below ib_r_floor*rBC_initial (the inner face of an
   ! expanded zone can otherwise free-fall through r = 0)
   real*8 :: ib_r_floor = 0.5d0
+  ! ib_excise_rule = "outer_or_floor" (default): zone iBC is excised if its
+  ! outer face is below rBC_initial or its inner face below the floor;
+  ! "floor_only": only the inner-face floor test is used
+  character(len=256) :: ib_excise_rule = "outer_or_floor"
+  logical :: ib_floor_only = .false.
 
 end module parameters
 
