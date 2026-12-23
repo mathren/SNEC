@@ -96,15 +96,11 @@ subroutine hydro
   ! inner boundary index (iBC)? cut everything reaching r smaller thana
   ! the initial smaller radius, a fixed boundary
   ! Same excision rule as hydro_rad: a zone is removed as a whole once its
-  ! outer face has crossed rBC_initial. Keep the two solvers in sync.
+  ! inner face is below ib_r_floor*rBC_initial. Keep the two solvers in sync.
   if (innerBC /= "wall") then
      iBC_new = iBC
      do i=iBC, imax-1
-        if (ib_floor_only) then
-           if (r(i) < ib_r_floor*rBC_initial) iBC_new = i+1
-        else if (r(i+1) < rBC_initial .or. r(i) < ib_r_floor*rBC_initial) then
-           iBC_new = i+1
-        end if
+        if (r(i) < ib_r_floor*rBC_initial) iBC_new = i+1
      end do
      if (iBC_new.ge.imax-1) then
         write(*,*) "hydro: inner boundary reached the outer zones, stopping"

@@ -95,17 +95,16 @@ subroutine hydro_rad
   end do
 
   ! now we have updated radii and velocities: do we need to move the
-  ! inner boundary index (iBC)? A Lagrangian zone is excised as a WHOLE as
-  ! soon as its OUTER face has crossed rBC_initial, i.e. once all its mass
-  ! is below rBC_initial; iBC is the first zone whose outer face is at or
-  ! above rBC_initial. The inner face of zone iBC can therefore be below
-  ! rBC_initial. It is also excised once its inner face is below
-  ! ib_r_floor*rBC_initial: with the diode/vacuum rule the inner face of a
-  ! zone expanded by the bomb free-falls through r = 0 before its outer face
-  ! reaches rBC_initial. Scanning the whole range (instead of stopping at the
-  ! first hit) absorbs several crossings in one step. (An inner-face rule excises
-  ! a hot, expanding zone after a single step of inward motion of its inner
-  ! face, which removes a resolution-dependent amount of bomb energy.)
+  ! inner boundary index (iBC)? A Lagrangian zone is excised as a WHOLE
+  ! once its inner face is below ib_r_floor*rBC_initial (floor rule).
+  ! A floor below rBC_initial is needed: an inner-face test at rBC_initial
+  ! excises a hot, expanding zone after a single step of inward motion of
+  ! its inner face, which removes a resolution-dependent amount of bomb
+  ! energy. A pure outer-face test (outer face below rBC_initial) lets the
+  ! inner face of a zone expanded by the bomb free-fall through r = 0. The
+  ! former combination "outer face or floor" gave the same thresholds as
+  ! the floor alone and was removed. Scanning the whole range (instead of
+  ! stopping at the first hit) absorbs several crossings in one step.
   !
   ! N.B.: do NOT clamp r(iBC) back onto rBC_initial. delta_mass(iBC) is a
   ! fixed Lagrangian mass, so shrinking the zone volume by hand drives
@@ -120,11 +119,7 @@ subroutine hydro_rad
      rBC = rBC_initial
      if (bct_active(time)) rBC = rbc_factor*rBC_initial ! tests/infall
      do i=iBC, imax-1
-        if (ib_floor_only) then
-           if (r(i) < ib_r_floor*rBC) iBC_new = i+1
-        else if (r(i+1) < rBC .or. r(i) < ib_r_floor*rBC) then
-           iBC_new = i+1
-        end if
+        if (r(i) < ib_r_floor*rBC) iBC_new = i+1
      end do
 
      if (iBC_new.ge.imax-1) then

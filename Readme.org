@@ -91,11 +91,13 @@ is at =rBC_initial=, the inner radius of the input profile.
   (Branch =inflow_diode= used $v(iBC)=\min(0, v(iBC+1))$ instead; that
   rule acted as a moving wall and the gas above settled on zone =iBC=.)
 - Inflow conditions (="vacuum"=, ="diode"=): a zone is excised as a
-  whole when its outer face is below =rBC_initial= (all its mass is
-  inside), or its inner face is below =ib_r_floor= $\times$ =rBC_initial=
-  (see the table below); =iBC= moves up and
+  whole when its inner face is below =ib_r_floor= $\times$ =rBC_initial=
+  (floor rule, see the table below); =iBC= moves up and
   the excised gas is booked as accreted (=scalars/ib_*= in the output).
   The inner face of zone =iBC= can thus be below =rBC_initial=.
+  - The former test "outer face below =rBC_initial= or floor" (parameter
+    =ib_excise_rule=, removed) gave bit-identical diode runs and the same
+    vacuum thresholds as the floor alone (LMXRB overflow scans, 1x zones).
   - Why not the inner face at =rBC_initial= (previous rule): at the end
     of the bomb the infall of the progenitor can open the boundary for a
     few steps; one step of inward motion then excised the hottest zone
@@ -113,7 +115,6 @@ is at =rBC_initial=, the inner radius of the input profile.
   |----------------+-------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
   | =ib_wall_tend= | =bomb_tend= (=Thermal_Bomb=), 0 otherwise | [s] $v(iBC)=0$ and no excision for $t$ < =ib_wall_tend=. 0: inflow rule from $t=0$                                                                                                                  |
   | =ib_dt_eta=    | =3.0d-3=                                  | while face =iBC= falls, $\Delta t \le$ =ib_dt_eta= $\max(\vert v\vert, c_s)/\vert a\vert$, $a$ its acceleration. 0: off                                                                             |
-  | =ib_excise_rule= | =outer_or_floor=                       | =outer_or_floor=: zone =iBC= is excised if its outer face is below =rBC_initial= or its inner face below the floor. =floor_only=: only the inner-face floor test is used (=ib_r_floor= $\times$ =rBC_initial=) |
   | =ib_r_floor=   | =0.5d0=                                   | zone =iBC= is also excised once its inner face is below =ib_r_floor= $\times$ =rBC_initial=; must be in $(0, 1)$. Values 0.1-0.5 gave identical results in 100 s tests (farmer23, diode and vacuum) |
 
   With the default =ib_wall_tend= the whole bomb energy is deposited before

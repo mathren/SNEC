@@ -93,12 +93,6 @@ subroutine input_parser
      stop
   end if
   call get_optional_double_parameter('ib_r_floor',ib_r_floor)
-  call get_optional_string_parameter('ib_excise_rule',ib_excise_rule)
-  if (ib_excise_rule /= "outer_or_floor" .and. ib_excise_rule /= "floor_only") then
-     write(6,*) "ib_excise_rule must be outer_or_floor or floor_only, got: ", trim(ib_excise_rule)
-     stop
-  end if
-  ib_floor_only = (ib_excise_rule == "floor_only")
   if (ib_r_floor <= 0.0d0 .or. ib_r_floor >= 1.0d0) then
      write(6,*) "ib_r_floor must be in (0, 1)"
      stop
