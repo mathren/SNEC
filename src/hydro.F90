@@ -106,6 +106,8 @@ subroutine hydro
         write(*,*) "hydro: inner boundary reached the outer zones, stopping"
         stop
      end if
+     if (ib_energy_cut .and. time >= ib_wall_tend) call ib_energy_excision(iBC_new)
+
      if (iBC_new > iBC) call ib_account_excision(iBC, iBC_new)
      iBC = iBC_new
   end if

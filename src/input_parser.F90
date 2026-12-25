@@ -80,8 +80,18 @@ subroutine input_parser
 !********************** Inner boundary ****************************************
 
   call get_string_parameter('innerBC',innerBC,opt)
+  call get_optional_string_parameter('ib_infall_face',ib_infall_face)
+  if (innerBC == "infall") then
+     ! face rule of ib_infall_face plus the energy-based excision
+     ib_energy_cut = .true.
+     innerBC = ib_infall_face
+  end if
   if (innerBC /= "wall" .and. innerBC /= "vacuum" .and. innerBC /= "diode") then
-     write(6,*) "innerBC must be wall, vacuum or diode, got: ", trim(innerBC)
+     write(6,*) "innerBC must be wall, vacuum, diode or infall, got: ", trim(innerBC)
+     stop
+  end if
+  if (ib_energy_cut .and. innerBC == "wall") then
+     write(6,*) "ib_infall_face must be diode or vacuum"
      stop
   end if
 

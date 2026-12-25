@@ -286,6 +286,11 @@ module parameters
   ! ib_r_floor*rBC_initial. A former outer-face test (outer face below
   ! rBC_initial) never changed a result at the thresholds and was removed.
   real*8 :: ib_r_floor = 0.5d0
+  ! innerBC = "infall": the face follows ib_infall_face ("diode" or "vacuum"),
+  ! and the boundary also moves outward energetically (ib_energy_cut, set by the
+  ! parser): the bound inner region is excised as in Goldberg et al. 2019, App. A
+  character(len=256) :: ib_infall_face = "diode"
+  logical :: ib_energy_cut = .false.
 
 end module parameters
 

@@ -206,3 +206,57 @@ subroutine ib_step_commit
   end if
 
 end subroutine ib_step_commit
+
+
+subroutine ib_energy_excision(inew)
+! Energy-based infall criterion, after Goldberg et al. 2019 (ApJ 879, 3),
+! Appendix A, Eq. 25 (MESA remove_shells.f90, fallback_check_total_energy).
+! Sum the total energy of the zones from the first active zone outward,
+!   E_j = sum_i [ eps_i - G m_i / r_i + u_i^2 / 2 ] dm_i ,
+! (zone centred: m_i at mid mass, r_i the zone-centre radius, u_i the mean of the
+! two face velocities). If E_j < 0 for some j the inner region is bound: keep
+! going outward to the first zone with positive local total energy, k, and
+! excise everything below it. inew is the first active zone on input (after the
+! floor test) and output. Unlike Goldberg, the face does not stop (v = 0) after
+! the cut: it keeps the velocity of face k and follows innerBC (diode/vacuum).
+! Uses the radii and velocities of the new time level and eps of the last step.
+
+  use blmod, only: r, vel, eps, mass, delta_mass
+  use parameters, only: imax
+  use physical_constants
+  implicit none
+  integer, intent(inout) :: inew
+  integer :: i, k0
+  real*8  :: esum, e_loc
+
+  esum = 0.0d0
+  k0 = -1
+  do i = inew, imax-2
+     esum = esum + zone_total_energy(i)*delta_mass(i)
+     if (esum < 0.0d0) then
+        k0 = i
+        exit
+     end if
+  end do
+  if (k0 < 0) return       ! no bound inner region
+
+  do i = k0+1, imax-2
+     if (zone_total_energy(i) > 0.0d0) then
+        inew = i
+        return
+     end if
+  end do
+  inew = imax-2            ! everything bound: leave two active zones
+
+contains
+
+  real*8 function zone_total_energy(i)
+    integer, intent(in) :: i
+    real*8 :: rc, mc, uc
+    rc = ((r(i)**3 + r(i+1)**3)/2.0d0)**(1.0d0/3.0d0)
+    mc = mass(i) + 0.5d0*delta_mass(i)
+    uc = 0.5d0*(vel(i) + vel(i+1))
+    zone_total_energy = eps(i) - ggrav*mc/rc + 0.5d0*uc*uc
+  end function zone_total_energy
+
+end subroutine ib_energy_excision

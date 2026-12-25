@@ -127,6 +127,8 @@ subroutine hydro_rad
         stop
      end if
 
+     if (ib_energy_cut .and. time >= ib_wall_tend) call ib_energy_excision(iBC_new)
+
      ! book the excised zones as accreted (state of the last accepted step)
      if (iBC_new > iBC) call ib_account_excision(iBC, iBC_new)
 

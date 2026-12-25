@@ -30,6 +30,7 @@ subroutine problem
   if (innerBC /= "wall") then
      write(*,*) "  wall until ib_wall_tend [s] = ", ib_wall_tend
      write(*,*) "  timestep limiter ib_dt_eta  = ", ib_dt_eta
+     write(*,*) "  energy-based excision (infall) = ", ib_energy_cut
   end if
 
 

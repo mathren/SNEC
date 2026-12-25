@@ -78,6 +78,7 @@ is at =rBC_initial=, the inner radius of the input profile.
 | ="wall"=   | $v(iBC)=0$, as in =SNEC= 1.0 ([[https://ui.adsabs.harvard.edu/abs/2015ApJ...814...63M][Morozova et al. 2015]])                                                             | no          |
 | ="vacuum"= | if $v(iBC+1)<0$: momentum equation with gravity and $p$, $Q$ of zone =iBC= above, vacuum below; else $v(iBC)=0$ | yes         |
 | ="diode"=  | if $v(iBC+1)<0$: gravity only ($p$, $Q$ copied below); else $v(iBC)=0$                                          | yes         |
+| ="infall"= | face as =ib_infall_face= (="diode"= default, or ="vacuum"=), plus energy-based excision (below)                | yes         |
 
 - ="vacuum"=: the face accelerates as
   $\dot v_{iBC} = -Gm/r^2 - 4\pi r^2\,[p(iBC)+Q(iBC)]/(\Delta m_{iBC}/2)$.
@@ -90,6 +91,13 @@ is at =rBC_initial=, the inner radius of the input profile.
   $\dot v_{iBC} = -Gm/r^2$. No suction and no support from below.
   (Branch =inflow_diode= used $v(iBC)=\min(0, v(iBC+1))$ instead; that
   rule acted as a moving wall and the gas above settled on zone =iBC=.)
+- ="infall"=: after =ib_wall_tend=, the total energy $E_j=\sum_{i=iBC}^{j}[\epsilon_i-Gm_i/r_i+u_i^2/2]\,dm_i$
+  (zone centred) is summed outward every step. If $E_j<0$ the inner region is
+  bound: the sum continues to the first zone $k$ with positive local total
+  energy and zones =iBC= to $k-1$ are excised (Goldberg et al. 2019, ApJ 879, 3,
+  App. A, Eq. 25; MESA =remove_shells.f90=). Unlike Goldberg, the face keeps
+  its velocity after the cut and then follows =ib_infall_face=, so it does not
+  bounce. The floor rule below also applies.
 - Inflow conditions (="vacuum"=, ="diode"=): a zone is excised as a
   whole when its inner face is below =ib_r_floor= $\times$ =rBC_initial=
   (floor rule, see the table below); =iBC= moves up and
